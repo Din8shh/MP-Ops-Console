@@ -17,18 +17,25 @@ for (p,s),g in r.groupby(['project','st']):
     ranTo=[int((first<=d).sum()) for d in days]
     act=g[g.IOT_acres>0]
     mRan={m:int(act[act.d.str[5:7]==m].machine_number.nunique()) for m in ['10','11','12']}
+    # The same machine counts on reported (booking) acres, for the simulator's IoT / Booking switch.
+    rtot=g.groupby('machine_number').acres_reported.sum()
+    rran=byd.acres_reported.apply(lambda x:int((x>0).sum())).reindex(days,fill_value=0)
+    rfirst=g[g.acres_reported>0].groupby('machine_number').d.min()
+    ract=g[g.acres_reported>0]
     seg[f'{p}|{s}']={'mc':int(g.machine_number.nunique()),'ranEver':int((tot>0).sum()),
       'iot':[round(float(v),1) for v in iot],'rep':[round(float(v),1) for v in rep],'ran':[int(v) for v in ran],
-      'ranTo':ranTo,'mRan':mRan}
+      'ranTo':ranTo,'mRan':mRan,
+      'repRanEver':int((rtot>0).sum()),'repRan':[int(v) for v in rran],'repRanTo':[int((rfirst<=d).sum()) for d in days],
+      'repMRan':{m:int(ract[ract.d.str[5:7]==m].machine_number.nunique()) for m in ['10','11','12']}}
 tot_iot=round(float(r.IOT_acres.sum()),1)
 hdr=f"""/* LAST RABI SEASON (2025-26), Wheat North — the Season simulator's yardstick (view `wsim`).
    Built from last_year_rabi_data.xlsx, tab "Raw data": one row per machine per day, 15 Oct – 31 Dec 2025,
    {r.machine_number.nunique()} machines x {len(days)} days = {len(r):,} rows. Acres are IoT acres (`IOT_acres`); reported acres
-   (`acres_reported`) ride along but PI reported almost none, so the simulator reads IoT. State is `ops_state`
+   (`acres_reported`, = booking acres) are the simulator's second measure; PI reported almost none of its acres. State is `ops_state`
    (the Rajasthan-registered machines worked in Punjab). Segment key = project|state, project Open (UPL + SWAL),
    Bayer or PI. Per day: iot = acres, ran = machines with IoT acres > 0. mc = machines on the sheet, ranEver =
    those with any IoT acres in the season; ranTo = machines that had run by each day; mRan = machines that ran
-   in each month (10/11/12). Total IoT {tot_iot:,} ac. Static on purpose: the season is closed.
+   in each month (10/11/12); the rep* fields are the same counts on reported acres. Total IoT {tot_iot:,} ac. Static on purpose: the season is closed.
    Regenerate with the script in the PR, never by hand. */
 """
 open(out,'w').write(hdr+'export const LY = '+json.dumps({'season':'2025-26','from':days[0],'to':days[-1],'days':days,'seg':seg},separators=(',',':'))+';\n')

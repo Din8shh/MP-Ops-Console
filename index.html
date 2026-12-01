@@ -288,7 +288,7 @@ const isPhone = () => window.matchMedia(PHONE_MQ).matches;
 const state = { amMe:w250Load0('mpoc_iotam_me',''), amPick:false, amDay:'', amPer:'day', amOpen:{}, ciMe:w250Load0('mpoc_iotci_me',''), ciLang:w250Load0('mpoc_iotci_lang',''), ciPick:false, ciQ:'', ciDay:'', ciAcDay:'', view:'map', st:'', org:'Both', terr:'', cluster:'', am:'', co:'', bm:'', tm:'', health:[], search:'', moreF:false, gloss:false, metric:'deploy', pinMode:'health', day:'yday', wxDay:0, selected:null, expanded:{}, loaded:true, refreshing:false, device: isPhone()?'mobile':'desktop',
   sheet:null, listLimit:60,
   wpSt:'', wpOrg:'ALL', wpTerr:'', wpTm:'', wpFo:'', wpAm:'', wpCi:'', wpQ:'', wpSort:'plan', wpOpen:{}, wpLimit:30,   // Wheat Retailer summary — page-local scope
-  wDay:'', wsimMc:'all', wsimOrg:'ALL', wsimSt:'ALL', wsimPI:true, wsimRun:null, wsimApr:null, wsimEnd:'', wsnSt:'ALL', wsnRun:'cum', wsnFrom:null, wsnTo:null, wtmBrkOpen:false, wtNoIotOpen:false, wmShow:'all', wtopBy:'ac', wbdSort:'closedD', wbdOpen:{}, wbdAll:false, wDep:'dep', wSh:'', wmcQ:'', wmcShow:'all', wmcRunD:[], w250RunD:[], w500Tab:'fix', w500All:false, wdrLy:'same', wdrSt:'', wdrOrg:'ALL', wdrLyEx:[], wdrQ:'', wdrSort:'kmac', wdrOpen:'', wdrAll:false, w500CiSort:'on', w500CiAll:false, wmcSort:'mc', wmcLimit:60, w250Tgt:+w250Load0('mpoc_w250_tgt',250)||250, w250Dl:w250Load0('mpoc_w250_dl',''), w250Bands:[], w250Why:[], w250Run:'all', w250Terrs:[], w250Ams:[], w250GSort:'over', w250Sort:'ac', w250By:'terr', w250Limit:60, w250GAll:false, wcPer:'season', wcAll:false, wtSt:'', wtOrg:'ALL', wtTerr:'', wtTm:'', wtAm:'', wtQ:'', wtSort:'plan', wtOpen:{}, wtLimit:30,   // Wheat Territory summary — page-local scope (shared by the Map and Area managers pages)
+  wDay:'', wsimMc:'all', wsimAc:'iot', wsimOrg:'ALL', wsimSt:'ALL', wsimPI:true, wsimRun:null, wsimApr:null, wsimEnd:'', wsnSt:'ALL', wsnRun:'cum', wsnFrom:null, wsnTo:null, wtmBrkOpen:false, wtNoIotOpen:false, wmShow:'all', wtopBy:'ac', wbdSort:'closedD', wbdOpen:{}, wbdAll:false, wDep:'dep', wSh:'', wmcQ:'', wmcShow:'all', wmcRunD:[], w250RunD:[], w500Tab:'fix', w500All:false, wdrLy:'same', wdrSt:'', wdrOrg:'ALL', wdrLyEx:[], wdrQ:'', wdrSort:'kmac', wdrOpen:'', wdrAll:false, w500CiSort:'on', w500CiAll:false, wmcSort:'mc', wmcLimit:60, w250Tgt:+w250Load0('mpoc_w250_tgt',250)||250, w250Dl:w250Load0('mpoc_w250_dl',''), w250Bands:[], w250Why:[], w250Run:'all', w250Terrs:[], w250Ams:[], w250GSort:'over', w250Sort:'ac', w250By:'terr', w250Limit:60, w250GAll:false, wcPer:'season', wcAll:false, wtSt:'', wtOrg:'ALL', wtTerr:'', wtTm:'', wtAm:'', wtQ:'', wtSort:'plan', wtOpen:{}, wtLimit:30,   // Wheat Territory summary — page-local scope (shared by the Map and Area managers pages)
   wfoSort:'bk', wfoOpen:{}, wfoOn:'',   // Wheat TM → FO page: its own sort, open rows and onboarded filter; the rest is the wt* scope
   wamSort:'plan', wamOpen:{},   // Wheat Area managers — its own sort and open rows; the filters are the wt* scope above
   iotSt:'', iotQ:'', itFrom:'', itTo:'', iotQueue:'new', iotLimit:60, iotTs:'',   // IoT pages — page-local, shared by the three of them
@@ -873,6 +873,8 @@ function wretBuild(grid, opt){
     if(ac||sc||io||bk){ if(dt>lastDate) lastDate=dt; }
     m.acAll+=ac; m.scAll+=sc; m.iotAll+=io;
     if(ac) m.days[dt]=(m.days[dt]||0)+ac;
+    // Rabi_achieved_acres AS THE SHEET HAS IT (booking acres), for the Season simulator's IoT / Booking switch.
+    { const ra=num(g('ac')); if(ra) (m.rdays||(m.rdays={}))[dt]=(m.rdays[dt]||0)+ra; }
     // COMPLETED bookings: number_of_bookings is non-zero on exactly the machine-days that carry acres (86 of 86, checked
     // 2026-10-29) — a booking reaches the sheet on the day it is sprayed. Bookings GIVEN are not on the sheet yet.
     if(bk) m.bdays[dt]=(m.bdays[dt]||0)+bk;
@@ -10891,7 +10893,7 @@ function w250CSV(){
 const WLY = { loading:false, loaded:false, error:'', d:null };
 async function loadWly(){
   if(WLY.loading||WLY.loaded) return; WLY.loading=true; WLY.error='';
-  try{ const m=await import('./wheat-ly.js?v=2'); WLY.d=m.LY; WLY.loaded=true; }catch(e){ WLY.error=(e&&e.message)||'could not load'; }
+  try{ const m=await import('./wheat-ly.js?v=3'); WLY.d=m.LY; WLY.loaded=true; }catch(e){ WLY.error=(e&&e.message)||'could not load'; }
   WLY.loading=false; render();
 }
 const WSIM_ORGS = [['ALL','All projects'],['OPEN','UPL + SWAL'],['Bayer','Bayer']];
@@ -10906,32 +10908,35 @@ function wsimProj(org, pi){ return org==='OPEN'?['Open']:org==='Bayer'?['Bayer']
 // Last season over the chosen projects and states, summed day by day.
 // `basis` = the page's Machines filter: 'all' divides by every machine on the sheet, 'ran' by machines that ran
 // (IoT acres > 0) at least once — to the season's end for the target, to the same date for "by this date".
-function wsimLy(org, sts, pi, basis){
+function wsimLy(org, sts, pi, basis, meas){
+  meas = meas || state.wsimAc || 'iot'; const rp = meas==='rep';
   const L=WLY.d, P=wsimProj(org, pi), n=L.days.length, iot=new Array(n).fill(0), ran=new Array(n).fill(0), ranTo=new Array(n).fill(0), mRan={}; let mc=0, ranEver=0;
   Object.entries(L.seg).forEach(([k,g])=>{ const [p,s]=k.split('|'); if(!P.includes(p)||!sts.includes(s)) return;
-    mc+=g.mc; ranEver+=g.ranEver; g.iot.forEach((v,i)=>{ iot[i]+=v; ran[i]+=g.ran[i]; ranTo[i]+=(g.ranTo||[])[i]||0; });
-    Object.entries(g.mRan||{}).forEach(([m,v])=>{ mRan[m]=(mRan[m]||0)+v; }); });
+    const A=rp?g.rep:g.iot, RN=rp?g.repRan:g.ran, RT=(rp?g.repRanTo:g.ranTo)||[];
+    mc+=g.mc; ranEver+=(rp?g.repRanEver:g.ranEver)||0; A.forEach((v,i)=>{ iot[i]+=v; ran[i]+=(RN||[])[i]||0; ranTo[i]+=RT[i]||0; });
+    Object.entries((rp?g.repMRan:g.mRan)||{}).forEach(([m,v])=>{ mRan[m]=(mRan[m]||0)+v; }); });
   const cum=[]; let a=0; iot.forEach(v=>{ a+=v; cum.push(a); });
   const den = basis==='ran' ? ranEver : mc;
-  return { days:L.days, iot, ran, ranTo, mRan, cum, mc, ranEver, den, basis, total:a, avg: den ? a/den : 0 };
+  return { days:L.days, iot, ran, ranTo, mRan, cum, mc, ranEver, den, basis, meas, total:a, avg: den ? a/den : 0 };
 }
 // Machines in the denominator on day index i: the whole fleet, or those that had run by then.
 const wsimLyDen = (ly, i) => ly.basis==='ran' ? (ly.ranTo[i]||0) : ly.mc;
 function wsimLyWin(ly, d0, d1){ let ac=0, rn=0, n=0; ly.days.forEach((d,i)=>{ if(d>=d0 && d<=d1){ ac+=ly.iot[i]; rn+=ly.ran[i]; n++; } }); return { ac, rn, n }; }
 function wsimLyTo(ly, d){ let v=0, den=0; ly.days.forEach((x,i)=>{ if(x<=d){ v=ly.cum[i]; den=wsimLyDen(ly,i); } }); return { ac:v, den }; }
 // This season, live: machines on the sheets in scope, IoT acres a day from the first sheet date to the data day.
-function wsimCur(org, sts, basis){
+function wsimCur(org, sts, basis, meas){
+  basis = basis || state.wsimMc || 'all'; meas = meas || state.wsimAc || 'iot'; const rp = meas==='rep';
   const ms = WRET.machines.filter(m=>sts.includes(m.st) && (org==='ALL' || (org==='OPEN' ? (m.org==='UPL'||m.org==='SWAL') : m.org==='Bayer')));
   const D = [WRET.ydayCal, WRET.lastDate].filter(Boolean).sort()[0] || '';
   const first = (WRET.log && WRET.log.firstDate) || D;
   const days=[]; if(D) for(let d=first; d<=D; d=wsimAdd(d,1)) days.push(d);
   const iot=days.map(()=>0), ran=days.map(()=>0), ranTo=days.map(()=>0), mSet={}; let ranEver=0;
-  ms.forEach(m=>{ let firstI=-1; days.forEach((d,i)=>{ const v=(m.sdays[d] && m.sdays[d][4]) || 0; if(v>0){ iot[i]+=v; ran[i]++; if(firstI<0) firstI=i; (mSet[d.slice(5,7)]=mSet[d.slice(5,7)]||new Set()).add(m.mc); } });
+  ms.forEach(m=>{ let firstI=-1; days.forEach((d,i)=>{ const v=rp ? ((m.rdays&&m.rdays[d])||0) : ((m.sdays[d] && m.sdays[d][4]) || 0); if(v>0){ iot[i]+=v; ran[i]++; if(firstI<0) firstI=i; (mSet[d.slice(5,7)]=mSet[d.slice(5,7)]||new Set()).add(m.mc); } });
     if(firstI>=0){ ranEver++; for(let i=firstI;i<days.length;i++) ranTo[i]++; } });
   const cum=[]; let a=0; iot.forEach(v=>{ a+=v; cum.push(a); });
   const k=Math.min(7, days.length), r7=ran.slice(-k).reduce((x,y)=>x+y,0), a7=iot.slice(-k).reduce((x,y)=>x+y,0);
   const mRan={}; Object.entries(mSet).forEach(([mo,st])=>mRan[mo]=st.size);
-  return { mc:ms.length, ranEver, den: basis==='ran' ? ranEver : ms.length, basis, D, first, days, iot, ran, ranTo, mRan, cum, total:a, p7:{ n:k, ac:k?a7/k:0, run:k?r7/k:0, each:r7?a7/r7:0 } };
+  return { mc:ms.length, ranEver, den: basis==='ran' ? ranEver : ms.length, basis, meas, D, first, days, iot, ran, ranTo, mRan, cum, total:a, p7:{ n:k, ac:k?a7/k:0, run:k?r7/k:0, each:r7?a7/r7:0 } };
 }
 // One scope's whole reading. run / each = the simulator's inputs (null = this scope's own last-7-days pace).
 function wsimModel(org, sts, end, run, each, pi, basis){
@@ -11024,7 +11029,8 @@ function wsimBodyHTML(mob){
   const piOn = C0.org==='ALL' && S.wsimPI!==false;
   const piBtn = C0.org!=='ALL' ? '' : `<button data-act="wsimpi" aria-pressed="${piOn}" style="display:inline-flex;align-items:center;gap:8px;min-height:${mob?44:34}px;padding:0 12px;border:1px solid ${piOn?W2.ink:W2.line};border-radius:${mob?12:10}px;background:#fff;font:500 ${mob?14:13.5}px ${W2.font};color:${W2.ink};cursor:pointer"><span aria-hidden="true" style="width:16px;height:16px;border-radius:4px;border:1.5px solid ${piOn?W2.ink:W2.ink3};background:${piOn?W2.ink:'#fff'};color:#fff;font-size:11px;line-height:13px;text-align:center">${piOn?'✓':''}</span>${mob?'Count PI in last season':'PI in last season'}</button>`;
   const mcSeg = `${seg('wsimmc',[['all','All machines'],['ran','Machines that ran']],W.basis)}`;
-  const controls = `<div style="display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap">${mcSeg}${seg('wsimorg',WSIM_ORGS,C0.org)}${seg('wsimst',WSIM_STS,C0.st)}${piBtn}</div>`;
+  const acSeg = seg('wsimac',[['iot','IoT acres'],['rep','Booking acres']],S.wsimAc==='rep'?'rep':'iot');
+  const controls = `<div style="display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap">${acSeg}${mcSeg}${seg('wsimorg',WSIM_ORGS,C0.org)}${seg('wsimst',WSIM_STS,C0.st)}${piBtn}</div>`;
   // ── The three numbers the page is about.
   const T = (lab,val,sub,tone,unit='ac per machine') => `<div style="background:${tone.bg};border:1px solid ${tone.bd};border-radius:14px;box-shadow:${W2.shadow};padding:${mob?'12px 14px':'12px 16px'};display:flex;flex-direction:column;gap:2px;min-width:0">
       <div style="font-size:12.5px;font-weight:500;color:${W2.ink2}">${lab}</div><div style="${w2num(mob?22:24,600,tone.vc)}">${val}${w2unit(unit,12)}</div><div style="font-size:12.5px;color:${W2.ink2};line-height:1.4">${sub}</div></div>`;
@@ -11085,7 +11091,7 @@ function wsimBodyHTML(mob){
   const brk = B.cardBox(`<div style="padding:${pad} ${mob?'12px':'14px'}"><div style="font-size:${mob?16:17}px;font-weight:600">By project and state</div>
       <div style="font-size:13px;color:${W2.ink2};margin-top:2px;line-height:1.45">Each one at its own pace of the last ${W.cu.p7.n} days, to ${wpDate(C0.end)}. ▲ reaches its own last-season average, ▼ falls short (acres per machine at the end).${C0.org==='ALL'?' UPL + SWAL is measured against last season’s Open machines, Bayer against Bayer.':''}</div></div>${head}${body}`, `margin-top:${mob?12:14}px;overflow:hidden`);
   const ly0=wsimLy('ALL',C0.sts,true,W.basis), lyNoPi=wsimLy('ALL',C0.sts,false,W.basis), piMc=ly0.den-lyNoPi.den;
-  const notes = `<div style="font-size:12.5px;color:${W2.ink2};line-height:1.6;margin-top:${mob?12:16}px">Acres are IoT acres in both seasons. ${W.basis==='ran'?'Machines are those that ran (IoT acres on at least one day): for the target, any day of last season; for “by this date”, up to that date; this season, up to '+wpDate(W.D)+'. The projection divides by the machines that have run so far.':'Machines are every machine on the sheet, ran or not, as in the Excel’s summary.'} (Last season ${fmt(ly0.den)} in ${wsimStName(C0.st)}; ${fmt(piMc)} of them PI, which has no machines this season: without PI last season’s average is ${acF(lyNoPi.avg)} ac per machine${C0.org==='ALL'&&C0.pi?`, against ${acF(ly0.avg)} with it`:''}). Bayer’s sheet is read from 1 Nov, so its October acres are not counted. ${WRET.bayerErr?'⚠ Bayer’s sheet did not load: Bayer figures read 0. ':''}This season: Main sheet${C0.org!=='OPEN'?' + Bayer sheet':''}, IoT acres to ${wpDate(W.D)}. Last season’s data: <i>last_year_rabi_data.xlsx</i>, Raw data tab (15 Oct – 31 Dec 2025).</div>`;
+  const notes = `<div style="font-size:12.5px;color:${W2.ink2};line-height:1.6;margin-top:${mob?12:16}px">${W.ly.meas==='rep'?'Acres are BOOKING acres in both seasons: Rabi_achieved_acres this season, acres_reported last season. PI reported almost none of its acres last season ('+acF(Math.round(wsimLy('ALL',C0.sts,true,W.basis,'rep').total-wsimLy('ALL',C0.sts,false,W.basis,'rep').total))+' ac), so on booking acres leave PI out. ':'Acres are IoT acres in both seasons. '}${W.basis==='ran'?'Machines are those that ran (acres on at least one day): for the target, any day of last season; for “by this date”, up to that date; this season, up to '+wpDate(W.D)+'. The projection divides by the machines that have run so far.':'Machines are every machine on the sheet, ran or not, as in the Excel’s summary.'} (Last season ${fmt(ly0.den)} in ${wsimStName(C0.st)}; ${fmt(piMc)} of them PI, which has no machines this season: without PI last season’s average is ${acF(lyNoPi.avg)} ac per machine${C0.org==='ALL'&&C0.pi?`, against ${acF(ly0.avg)} with it`:''}). Bayer’s sheet is read from 1 Nov, so its October acres are not counted. ${WRET.bayerErr?'⚠ Bayer’s sheet did not load: Bayer figures read 0. ':''}This season: Main sheet${C0.org!=='OPEN'?' + Bayer sheet':''}, IoT acres to ${wpDate(W.D)}. Last season’s data: <i>last_year_rabi_data.xlsx</i>, Raw data tab (15 Oct – 31 Dec 2025).</div>`;
   const head0 = mob ? `<div style="margin-bottom:12px"><div style="font-size:18px;font-weight:600">Season simulator</div><div style="font-size:13.5px;color:${W2.ink2};margin-top:2px;line-height:1.5">${gapLine}</div></div>` : '';
   return head0 + controls + tiles + pair + chart + brk + notes;
 }
@@ -15481,6 +15487,7 @@ app.addEventListener('click', e=>{
     case 'wsimorg': setState({wsimOrg:el.dataset.k, wsimRun:null, wsimApr:null}); break;
     case 'wsimst': setState({wsimSt:el.dataset.k, wsimRun:null, wsimApr:null}); break;
     case 'wsimpi': setState(s=>({wsimPI:s.wsimPI===false})); break;
+    case 'wsimac': setState({wsimAc:el.dataset.k==='rep'?'rep':'iot'}); track('wsim_measure',{ k:el.dataset.k }); break;
     case 'wsimmc': setState({wsimMc:el.dataset.k==='ran'?'ran':'all'}); track('wsim_basis',{ k:el.dataset.k }); break;
     case 'wsimenddef': setState({wsimEnd:''}); break;
     case 'wsimretry': WLY.error=''; loadWly(); break;
