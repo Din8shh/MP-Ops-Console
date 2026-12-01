@@ -286,7 +286,7 @@ const isPhone = () => window.matchMedia(PHONE_MQ).matches;
 const state = { amMe:w250Load0('mpoc_iotam_me',''), amPick:false, amDay:'', amPer:'day', amOpen:{}, ciMe:w250Load0('mpoc_iotci_me',''), ciLang:w250Load0('mpoc_iotci_lang',''), ciPick:false, ciQ:'', ciDay:'', ciAcDay:'', view:'map', st:'', org:'Both', terr:'', cluster:'', am:'', co:'', bm:'', tm:'', health:[], search:'', moreF:false, gloss:false, metric:'deploy', pinMode:'health', day:'yday', wxDay:0, selected:null, expanded:{}, loaded:true, refreshing:false, device: isPhone()?'mobile':'desktop',
   sheet:null, listLimit:60,
   wpSt:'', wpOrg:'ALL', wpTerr:'', wpTm:'', wpFo:'', wpAm:'', wpCi:'', wpQ:'', wpSort:'plan', wpOpen:{}, wpLimit:30,   // Wheat Retailer summary — page-local scope
-  wDay:'', wsimOrg:'ALL', wsimSt:'ALL', wsimPI:true, wsimRun:null, wsimApr:null, wsimEnd:'', wsnSt:'ALL', wsnRun:'cum', wsnFrom:null, wsnTo:null, wtmBrkOpen:false, wtNoIotOpen:false, wmShow:'all', wtopBy:'ac', wbdSort:'closedD', wbdOpen:{}, wbdAll:false, wDep:'dep', wSh:'', wmcQ:'', wmcShow:'all', wmcRunD:[], w250RunD:[], w500Tab:'fix', w500All:false, wdrLy:'same', wdrSt:'', wdrOrg:'ALL', wdrLyEx:[], wdrQ:'', wdrSort:'kmac', wdrOpen:'', wdrAll:false, w500CiSort:'on', w500CiAll:false, wmcSort:'mc', wmcLimit:60, w250Tgt:+w250Load0('mpoc_w250_tgt',250)||250, w250Dl:w250Load0('mpoc_w250_dl',''), w250Bands:[], w250Why:[], w250Run:'all', w250Terrs:[], w250Ams:[], w250GSort:'over', w250Sort:'ac', w250By:'terr', w250Limit:60, w250GAll:false, wcPer:'season', wcAll:false, wtSt:'', wtOrg:'ALL', wtTerr:'', wtTm:'', wtAm:'', wtQ:'', wtSort:'plan', wtOpen:{}, wtLimit:30,   // Wheat Territory summary — page-local scope (shared by the Map and Area managers pages)
+  wDay:'', wsimMc:'all', wsimOrg:'ALL', wsimSt:'ALL', wsimPI:true, wsimRun:null, wsimApr:null, wsimEnd:'', wsnSt:'ALL', wsnRun:'cum', wsnFrom:null, wsnTo:null, wtmBrkOpen:false, wtNoIotOpen:false, wmShow:'all', wtopBy:'ac', wbdSort:'closedD', wbdOpen:{}, wbdAll:false, wDep:'dep', wSh:'', wmcQ:'', wmcShow:'all', wmcRunD:[], w250RunD:[], w500Tab:'fix', w500All:false, wdrLy:'same', wdrSt:'', wdrOrg:'ALL', wdrLyEx:[], wdrQ:'', wdrSort:'kmac', wdrOpen:'', wdrAll:false, w500CiSort:'on', w500CiAll:false, wmcSort:'mc', wmcLimit:60, w250Tgt:+w250Load0('mpoc_w250_tgt',250)||250, w250Dl:w250Load0('mpoc_w250_dl',''), w250Bands:[], w250Why:[], w250Run:'all', w250Terrs:[], w250Ams:[], w250GSort:'over', w250Sort:'ac', w250By:'terr', w250Limit:60, w250GAll:false, wcPer:'season', wcAll:false, wtSt:'', wtOrg:'ALL', wtTerr:'', wtTm:'', wtAm:'', wtQ:'', wtSort:'plan', wtOpen:{}, wtLimit:30,   // Wheat Territory summary — page-local scope (shared by the Map and Area managers pages)
   wfoSort:'bk', wfoOpen:{}, wfoOn:'',   // Wheat TM → FO page: its own sort, open rows and onboarded filter; the rest is the wt* scope
   wamSort:'plan', wamOpen:{},   // Wheat Area managers — its own sort and open rows; the filters are the wt* scope above
   iotSt:'', iotQ:'', itFrom:'', itTo:'', iotQueue:'new', iotLimit:60, iotTs:'',   // IoT pages — page-local, shared by the three of them
@@ -10902,40 +10902,50 @@ const wsimStName = s => s==='HR'?'Haryana':s==='PB'?'Punjab':'HR + PB';
 function wsimEndDef(){ const L=WLY.d; return L ? (+L.to.slice(0,4)+1)+L.to.slice(4) : ''; }
 function wsimProj(org, pi){ return org==='OPEN'?['Open']:org==='Bayer'?['Bayer']:(pi?['Open','Bayer','PI']:['Open','Bayer']); }
 // Last season over the chosen projects and states, summed day by day.
-function wsimLy(org, sts, pi){
-  const L=WLY.d, P=wsimProj(org, pi), n=L.days.length, iot=new Array(n).fill(0), ran=new Array(n).fill(0); let mc=0, ranEver=0;
+// `basis` = the page's Machines filter: 'all' divides by every machine on the sheet, 'ran' by machines that ran
+// (IoT acres > 0) at least once — to the season's end for the target, to the same date for "by this date".
+function wsimLy(org, sts, pi, basis){
+  const L=WLY.d, P=wsimProj(org, pi), n=L.days.length, iot=new Array(n).fill(0), ran=new Array(n).fill(0), ranTo=new Array(n).fill(0), mRan={}; let mc=0, ranEver=0;
   Object.entries(L.seg).forEach(([k,g])=>{ const [p,s]=k.split('|'); if(!P.includes(p)||!sts.includes(s)) return;
-    mc+=g.mc; ranEver+=g.ranEver; g.iot.forEach((v,i)=>{ iot[i]+=v; ran[i]+=g.ran[i]; }); });
+    mc+=g.mc; ranEver+=g.ranEver; g.iot.forEach((v,i)=>{ iot[i]+=v; ran[i]+=g.ran[i]; ranTo[i]+=(g.ranTo||[])[i]||0; });
+    Object.entries(g.mRan||{}).forEach(([m,v])=>{ mRan[m]=(mRan[m]||0)+v; }); });
   const cum=[]; let a=0; iot.forEach(v=>{ a+=v; cum.push(a); });
-  return { days:L.days, iot, ran, cum, mc, ranEver, total:a, avg: mc ? a/mc : 0 };
+  const den = basis==='ran' ? ranEver : mc;
+  return { days:L.days, iot, ran, ranTo, mRan, cum, mc, ranEver, den, basis, total:a, avg: den ? a/den : 0 };
 }
+// Machines in the denominator on day index i: the whole fleet, or those that had run by then.
+const wsimLyDen = (ly, i) => ly.basis==='ran' ? (ly.ranTo[i]||0) : ly.mc;
 function wsimLyWin(ly, d0, d1){ let ac=0, rn=0, n=0; ly.days.forEach((d,i)=>{ if(d>=d0 && d<=d1){ ac+=ly.iot[i]; rn+=ly.ran[i]; n++; } }); return { ac, rn, n }; }
-function wsimLyTo(ly, d){ let v=0; ly.days.forEach((x,i)=>{ if(x<=d) v=ly.cum[i]; }); return v; }
+function wsimLyTo(ly, d){ let v=0, den=0; ly.days.forEach((x,i)=>{ if(x<=d){ v=ly.cum[i]; den=wsimLyDen(ly,i); } }); return { ac:v, den }; }
 // This season, live: machines on the sheets in scope, IoT acres a day from the first sheet date to the data day.
-function wsimCur(org, sts){
+function wsimCur(org, sts, basis){
   const ms = WRET.machines.filter(m=>sts.includes(m.st) && (org==='ALL' || (org==='OPEN' ? (m.org==='UPL'||m.org==='SWAL') : m.org==='Bayer')));
   const D = [WRET.ydayCal, WRET.lastDate].filter(Boolean).sort()[0] || '';
   const first = (WRET.log && WRET.log.firstDate) || D;
   const days=[]; if(D) for(let d=first; d<=D; d=wsimAdd(d,1)) days.push(d);
-  const iot=days.map(()=>0), ran=days.map(()=>0);
-  ms.forEach(m=>days.forEach((d,i)=>{ const v=(m.sdays[d] && m.sdays[d][4]) || 0; if(v>0){ iot[i]+=v; ran[i]++; } }));
+  const iot=days.map(()=>0), ran=days.map(()=>0), ranTo=days.map(()=>0), mSet={}; let ranEver=0;
+  ms.forEach(m=>{ let firstI=-1; days.forEach((d,i)=>{ const v=(m.sdays[d] && m.sdays[d][4]) || 0; if(v>0){ iot[i]+=v; ran[i]++; if(firstI<0) firstI=i; (mSet[d.slice(5,7)]=mSet[d.slice(5,7)]||new Set()).add(m.mc); } });
+    if(firstI>=0){ ranEver++; for(let i=firstI;i<days.length;i++) ranTo[i]++; } });
   const cum=[]; let a=0; iot.forEach(v=>{ a+=v; cum.push(a); });
   const k=Math.min(7, days.length), r7=ran.slice(-k).reduce((x,y)=>x+y,0), a7=iot.slice(-k).reduce((x,y)=>x+y,0);
-  return { mc:ms.length, D, first, days, iot, ran, cum, total:a, p7:{ n:k, ac:k?a7/k:0, run:k?r7/k:0, each:r7?a7/r7:0 } };
+  const mRan={}; Object.entries(mSet).forEach(([mo,st])=>mRan[mo]=st.size);
+  return { mc:ms.length, ranEver, den: basis==='ran' ? ranEver : ms.length, basis, D, first, days, iot, ran, ranTo, mRan, cum, total:a, p7:{ n:k, ac:k?a7/k:0, run:k?r7/k:0, each:r7?a7/r7:0 } };
 }
 // One scope's whole reading. run / each = the simulator's inputs (null = this scope's own last-7-days pace).
-function wsimModel(org, sts, end, run, each, pi){
-  const ly=wsimLy(org, sts, pi), cu=wsimCur(org, sts), M=cu.mc, A=cu.total, D=cu.D;
-  const target=ly.avg*M, gap=Math.max(0, target-A), left=D ? Math.max(0, wsimGap(D, end)) : 0;
-  const lyTo=wsimLyTo(ly, wsimLyDate(D)), samePer=ly.mc ? lyTo/ly.mc : 0;
+function wsimModel(org, sts, end, run, each, pi, basis){
+  basis = basis || state.wsimMc || 'all';
+  const ly=wsimLy(org, sts, pi, basis), cu=wsimCur(org, sts, basis), M=cu.mc, N=cu.den, A=cu.total, D=cu.D;
+  // M = the fleet (what can run a day); N = the machines the acres are divided by (all, or those that have run).
+  const target=ly.avg*N, gap=Math.max(0, target-A), left=D ? Math.max(0, wsimGap(D, end)) : 0;
+  const lyTo=wsimLyTo(ly, wsimLyDate(D)), samePer=lyTo.den ? lyTo.ac/lyTo.den : 0;
   // Last season over the SAME dates still ahead, scaled to this season's fleet: the share of its fleet that ran a day.
   const ah=wsimLyWin(ly, wsimLyDate(wsimAdd(D,1)), wsimLyDate(end));
   const lyAhead={ run: ah.n && ly.mc ? ah.rn/ah.n/ly.mc*M : 0, share: ah.n && ly.mc ? ah.rn/ah.n/ly.mc : 0, each: ah.rn ? ah.ac/ah.rn : 0, perMc: ly.mc ? ah.ac/ly.mc : 0, n:ah.n };
   const R = run==null ? cu.p7.run : Math.min(run, M), P = each==null ? cu.p7.each : each;
-  const daily=R*P, proj=A+left*daily, projPer=M ? proj/M : 0;
+  const daily=R*P, proj=A+left*daily, projPer=N ? proj/N : 0;
   const hit = gap<=0 ? D : daily>0 && Math.ceil(gap/daily)<=left ? wsimAdd(D, Math.ceil(gap/daily)) : null;
-  return { ly, cu, M, A, D, target, gap, left, end, samePer, lyAhead, R, P, daily, proj, projPer,
-    nowPer: M ? A/M : 0, needDay: left ? gap/left : null, needRun: P>0 && left ? gap/(left*P) : null, needEach: R>0 && left ? gap/(left*R) : null, hit,
+  return { ly, cu, M, N, basis, A, D, target, gap, left, end, samePer, lyTo, lyAhead, R, P, daily, proj, projPer,
+    nowPer: N ? A/N : 0, needDay: left ? gap/left : null, needRun: P>0 && left ? gap/(left*P) : null, needEach: R>0 && left ? gap/(left*R) : null, hit,
     pct: target>0 ? 100*proj/target : null };
 }
 function wsimScope(){
@@ -10969,8 +10979,8 @@ function wsimChartSVG(W, mob){
   const VW=mob?360:900, VH=mob?250:300, l=mob?34:44, r=mob?56:110, t=14, b=26, w=VW-l-r, h=VH-t-b, fs=mob?10.5:11.5;
   const y0=(+W.end.slice(0,4)-(W.end.slice(5)<'07'?1:0)), x0=`${y0}-10-15`, nX=Math.max(1, wsimGap(x0, W.end));
   const X=d=>l+w*Math.max(0,Math.min(nX, wsimGap(x0,d)))/nX;
-  const lyPer=W.ly.days.map((d,i)=>[`${+d.slice(0,4)+1}${d.slice(4)}`, W.ly.mc?W.ly.cum[i]/W.ly.mc:0]).filter(([d])=>d<=W.end);
-  const cuPer=W.cu.days.map((d,i)=>[d, W.M?W.cu.cum[i]/W.M:0]).filter(([d])=>d>=x0);
+  const lyPer=W.ly.days.map((d,i)=>{ const n=wsimLyDen(W.ly,i); return [`${+d.slice(0,4)+1}${d.slice(4)}`, n?W.ly.cum[i]/n:0]; }).filter(([d])=>d<=W.end);
+  const cuPer=W.cu.days.map((d,i)=>{ const n=W.basis==='ran'?W.cu.ranTo[i]:W.M; return [d, n?W.cu.cum[i]/n:0]; }).filter(([d])=>d>=x0);
   const pr=[[W.D, W.nowPer],[W.end, W.projPer]];
   const yMax=Math.max(W.ly.avg, W.projPer, ...lyPer.map(p=>p[1]), 1)*1.08, step=[25,50,100,200,250,500].find(s=>yMax/s<=6)||1000;
   const Y=v=>t+h-h*v/yMax, path=a=>a.map(([d,v],i)=>`${i?'L':'M'}${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join('');
@@ -11007,18 +11017,19 @@ function wsimBodyHTML(mob){
   const seg=(act,opts,cur)=>`<div style="${w2segBox(mob)}${mob?';width:100%':''}">${opts.map(([k,t])=>`<button data-act="${act}" data-k="${k}" aria-pressed="${cur===k}" style="${w2seg(cur===k,mob)};white-space:nowrap">${t}</button>`).join('')}</div>`;
   const piOn = C0.org==='ALL' && S.wsimPI!==false;
   const piBtn = C0.org!=='ALL' ? '' : `<button data-act="wsimpi" aria-pressed="${piOn}" style="display:inline-flex;align-items:center;gap:8px;min-height:${mob?44:34}px;padding:0 12px;border:1px solid ${piOn?W2.ink:W2.line};border-radius:${mob?12:10}px;background:#fff;font:500 ${mob?14:13.5}px ${W2.font};color:${W2.ink};cursor:pointer"><span aria-hidden="true" style="width:16px;height:16px;border-radius:4px;border:1.5px solid ${piOn?W2.ink:W2.ink3};background:${piOn?W2.ink:'#fff'};color:#fff;font-size:11px;line-height:13px;text-align:center">${piOn?'✓':''}</span>Count PI in last season</button>`;
-  const controls = `<div style="display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap">${seg('wsimorg',WSIM_ORGS,C0.org)}${seg('wsimst',WSIM_STS,C0.st)}${piBtn}${mob?'':'<div style="flex:1"></div>'}<span style="font-size:12.5px;color:${W2.ink2}">This season: Main sheet${C0.org!=='OPEN'?' + Bayer sheet':''}, IoT acres to ${wpDate(W.D)} · last season: the 2025-26 sheet, 15 Oct – 31 Dec</span></div>`;
+  const mcSeg = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap${mob?';width:100%':''}"><span style="font-size:13px;color:${W2.ink2}">Per machine over</span>${seg('wsimmc',[['all','All machines'],['ran','Machines that ran']],W.basis)}</div>`;
+  const controls = `<div style="display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap">${mcSeg}${seg('wsimorg',WSIM_ORGS,C0.org)}${seg('wsimst',WSIM_STS,C0.st)}${piBtn}${mob?'':'<div style="flex:1"></div>'}<span style="font-size:12.5px;color:${W2.ink2}">This season: Main sheet${C0.org!=='OPEN'?' + Bayer sheet':''}, IoT acres to ${wpDate(W.D)} · last season: the 2025-26 sheet, 15 Oct – 31 Dec</span></div>`;
   // ── The three numbers the page is about.
   const T = (lab,val,sub,tone) => `<div style="background:${tone.bg};border:1px solid ${tone.bd};border-radius:16px;box-shadow:${W2.shadow};padding:${mob?'14px 16px':'18px'};display:flex;flex-direction:column;gap:4px;min-width:0">
       <div style="font-size:12.5px;font-weight:500;color:${W2.ink2}">${lab}</div><div style="${w2num(mob?24:28,600,tone.vc)}">${val}${w2unit('ac per machine',12)}</div><div style="font-size:13px;color:${W2.ink2};line-height:1.45">${sub}</div></div>`;
   const tones = { goal:{bg:'linear-gradient(150deg,#FDECEA 0%,#FFFFFF 75%)',bd:'#F4D8D4',vc:W2.brkD}, now:{bg:'linear-gradient(150deg,#EEF8F2 0%,#FFFFFF 75%)',bd:'#CFE9DA',vc:W2.actD}, ly:{bg:`linear-gradient(150deg,${W2.head} 0%,#FFFFFF 75%)`,bd:W2.line,vc:W2.ink} };
   const behind = W.nowPer - W.samePer;
   const tiles = `<div style="display:grid;grid-template-columns:${mob?'1fr':'repeat(3,minmax(0,1fr))'};gap:${mob?10:14}px;margin-top:${mob?12:16}px">
-      ${T('Last season’s average — the target', acF(W.ly.avg), `${acF(Math.round(W.ly.total))} ac ÷ ${fmt(W.ly.mc)} machines, 15 Oct – 31 Dec${C0.org==='ALL'?(C0.pi?' · PI counted':' · PI left out'):''} · ${fmt(W.ly.ranEver)} of them ran`, tones.goal)}
-      ${T('This season so far', acF(W.nowPer), `${acF(Math.round(W.A))} ac ÷ ${fmt(W.M)} machines, to ${wpDate(W.D)} · ${pctF(W.ly.avg?100*W.nowPer/W.ly.avg:null)} of the target`, tones.now)}
-      ${T(`Last season by ${wpDate(W.D)}`, acF(W.samePer), `same date last year · this season is ${acF(Math.abs(behind))} ac per machine ${behind>=0?'ahead':'behind'}`, tones.ly)}</div>`;
+      ${T('Last season’s average — the target', acF(W.ly.avg), `${acF(Math.round(W.ly.total))} ac ÷ ${fmt(W.ly.den)} machines ${W.basis==='ran'?`that ran (of ${fmt(W.ly.mc)} on the sheet)`:`on the sheet (${fmt(W.ly.ranEver)} of them ran)`}, 15 Oct – 31 Dec${C0.org==='ALL'?(C0.pi?' · PI counted':' · PI left out'):''}`, tones.goal)}
+      ${T('This season so far', acF(W.nowPer), `${acF(Math.round(W.A))} ac ÷ ${fmt(W.N)} machines ${W.basis==='ran'?`that ran (of ${fmt(W.M)} on the sheet)`:`on the sheet (${fmt(W.cu.ranEver)} of them ran)`}, to ${wpDate(W.D)} · ${pctF(W.ly.avg?100*W.nowPer/W.ly.avg:null)} of the target`, tones.now)}
+      ${T(`Last season by ${wpDate(W.D)}`, acF(W.samePer), `${acF(Math.round(W.lyTo.ac))} ac ÷ ${fmt(W.lyTo.den)} machines${W.basis==='ran'?' that had run by then':''}, same date last year · this season is ${acF(Math.abs(behind))} ac per machine ${behind>=0?'ahead':'behind'}`, tones.ly)}</div>`;
   const gapLine = W.gap<=0 ? `<b>${wsimOrgName(C0.org)} · ${wsimStName(C0.st)} is already past last season’s average.</b>`
-    : `To match last season’s average, the ${fmt(W.M)} machines need <b style="font-weight:600">${acF(Math.round(W.gap))} more acres</b> (${acF(W.ly.avg-W.nowPer)} each) in the ${fmt(W.left)} days to ${wpDate(W.end)}: <b style="font-weight:600">${acF(Math.round(W.needDay||0))} ac a day</b>. The last ${W.cu.p7.n} days averaged ${acF(Math.round(W.cu.p7.ac))} ac a day (${fmt(Math.round(W.cu.p7.run))} machines × ${wsimR1(W.cu.p7.each)} ac).`;
+    : `To match last season’s average, the ${fmt(W.N)} machines${W.basis==='ran'?' that have run':''} need <b style="font-weight:600">${acF(Math.round(W.gap))} more acres</b> (${acF(W.ly.avg-W.nowPer)} each) in the ${fmt(W.left)} days to ${wpDate(W.end)}: <b style="font-weight:600">${acF(Math.round(W.needDay||0))} ac a day</b>. The last ${W.cu.p7.n} days averaged ${acF(Math.round(W.cu.p7.ac))} ac a day (${fmt(Math.round(W.cu.p7.run))} machines × ${wsimR1(W.cu.p7.each)} ac).`;
   // ── The simulator: two sliders and the last day; presets set the sliders.
   const R0=Math.round(W.R), P0=Math.round(W.P*10)/10, pAh=W.lyAhead;
   const rng=(id,lab,val,min,max,stp,valTxt,sub)=>`<label for="${id}" style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -11038,6 +11049,7 @@ function wsimBodyHTML(mob){
           <input id="wsimEnd" type="date" value="${C0.end}" min="${wsimAdd(W.D,1)}" max="${endMax}" style="${w2sel(mob)};padding:0 10px;width:100%;box-sizing:border-box">
           <span style="font-size:12.5px;color:${W2.ink2}">last season’s data ends ${wpDate(WLY.d.to)}${C0.end!==C0.def?` · <button data-act="wsimenddef" style="border:0;background:none;padding:0;font:inherit;color:${W2.ink};text-decoration:underline;cursor:pointer">back to ${wpDate(C0.def)}</button>`:''}</span></label></div></div>
       <div id="wsimOut">${wsimOutHTML(mob)}</div>`, `margin-top:${mob?12:16}px`);
+  const monCard = B.cardBox(`<div id="wsimMon">${wsimMonthHTML(mob)}</div>`, `margin-top:${mob?12:16}px;overflow:hidden`);
   // ── Each project × state at its OWN pace of the last 7 days.
   const orgs = C0.org==='ALL' ? ['OPEN','Bayer'] : [C0.org];
   const rows = []; orgs.forEach(o=>C0.sts.forEach(s=>rows.push({ o, s, W:wsimModel(o, [s], C0.end, null, null, false) })));
@@ -11046,22 +11058,77 @@ function wsimBodyHTML(mob){
   const num = v => `<span style="font-variant-numeric:tabular-nums">${v}</span>`;
   const cols = mob ? '' : 'minmax(160px,1.4fr) 90px 90px 90px 100px 110px 110px 120px';
   const head = mob ? '' : `<div style="display:grid;grid-template-columns:${cols};gap:12px;padding:10px 22px;background:${W2.head};border-top:1px solid ${W2.line2};border-bottom:1px solid ${W2.line2};font-size:12px;font-weight:600;color:${W2.ink2}">
-      <span>Project · state</span><span style="text-align:right">Machines now / LY</span><span style="text-align:right">Ac per mc now</span><span style="text-align:right">LY by ${wpDate(W.D)}</span><span style="text-align:right">LY season (target)</span><span style="text-align:right">Needed ac a day</span><span style="text-align:right">Last 7 days, ac a day</span><span style="text-align:right">At that pace, by ${wpDate(C0.end)}</span></div>`;
+      <span>Project · state</span><span style="text-align:right">Machines${W.basis==='ran'?' ran':''} now / LY</span><span style="text-align:right">Ac per mc now</span><span style="text-align:right">LY by ${wpDate(W.D)}</span><span style="text-align:right">LY season (target)</span><span style="text-align:right">Needed ac a day</span><span style="text-align:right">Last 7 days, ac a day</span><span style="text-align:right">At that pace, by ${wpDate(C0.end)}</span></div>`;
   const body = rows.map(({o,s,W:w,tot})=>{ const nm=tot?`All shown${C0.org==='ALL'&&C0.pi?' (PI in last season)':''}`:`${wsimOrgName(o)} · ${wsimStName(s)}`;
     if(mob) return `<div style="padding:14px 16px;border-top:1px solid ${W2.line2};${tot?`background:${W2.head}`:''}">
         <div style="display:flex;justify-content:space-between;gap:10px"><span style="font-weight:600;font-size:14.5px">${E(nm)}</span>${mark(w)}</div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;font-size:12.5px;color:${W2.ink2}">
           <div>Now<br><b style="${w2num(15,600)}">${acF(w.nowPer)}</b></div><div>LY by ${wpDate(W.D)}<br><b style="${w2num(15,600)}">${acF(w.samePer)}</b></div><div>Target<br><b style="${w2num(15,600)}">${acF(w.ly.avg)}</b></div>
-          <div>Machines<br><b style="${w2num(15,600)}">${fmt(w.M)}</b> / ${fmt(w.ly.mc)}</div><div>Needed a day<br><b style="${w2num(15,600)}">${w.gap<=0?'—':acF(Math.round(w.needDay||0))}</b></div><div>Now a day<br><b style="${w2num(15,600)}">${acF(Math.round(w.cu.p7.ac))}</b></div></div></div>`;
+          <div>Machines${W.basis==='ran'?' ran':''}<br><b style="${w2num(15,600)}">${fmt(w.N)}</b> / ${fmt(w.ly.den)}</div><div>Needed a day<br><b style="${w2num(15,600)}">${w.gap<=0?'—':acF(Math.round(w.needDay||0))}</b></div><div>Now a day<br><b style="${w2num(15,600)}">${acF(Math.round(w.cu.p7.ac))}</b></div></div></div>`;
     return `<div style="display:grid;grid-template-columns:${cols};gap:12px;align-items:center;padding:12px 22px;border-bottom:1px solid ${W2.line2};font-size:13.5px;${tot?`background:${W2.head};font-weight:600`:''}">
-        <span>${E(nm)}</span><span style="text-align:right">${num(fmt(w.M))} <span style="color:${W2.ink2}">/ ${fmt(w.ly.mc)}</span></span><span style="text-align:right">${num(acF(w.nowPer))}</span><span style="text-align:right">${num(acF(w.samePer))}</span><span style="text-align:right">${num(acF(w.ly.avg))}</span>
+        <span>${E(nm)}</span><span style="text-align:right">${num(fmt(w.N))} <span style="color:${W2.ink2}">/ ${fmt(w.ly.den)}</span></span><span style="text-align:right">${num(acF(w.nowPer))}</span><span style="text-align:right">${num(acF(w.samePer))}</span><span style="text-align:right">${num(acF(w.ly.avg))}</span>
         <span style="text-align:right">${w.gap<=0?'—':num(acF(Math.round(w.needDay||0)))}</span><span style="text-align:right">${num(acF(Math.round(w.cu.p7.ac)))}</span><span style="text-align:right">${mark(w)}</span></div>`; }).join('');
   const brk = B.cardBox(`<div style="padding:${pad} ${mob?'12px':'14px'}"><div style="font-size:${mob?16:17}px;font-weight:600">By project and state</div>
       <div style="font-size:13px;color:${W2.ink2};margin-top:2px;line-height:1.45">Each one at its own pace of the last ${W.cu.p7.n} days, to ${wpDate(C0.end)}. ▲ reaches its own last-season average, ▼ falls short (acres per machine at the end).${C0.org==='ALL'?' UPL + SWAL is measured against last season’s Open machines, Bayer against Bayer.':''}</div></div>${head}${body}`, `margin-top:${mob?12:16}px;overflow:hidden`);
-  const ly0=wsimLy('ALL',C0.sts,true), lyNoPi=wsimLy('ALL',C0.sts,false), piMc=ly0.mc-lyNoPi.mc;
-  const notes = `<div style="font-size:12.5px;color:${W2.ink2};line-height:1.6;margin-top:${mob?12:16}px">Acres are IoT acres in both seasons. Machines are every machine on the sheet, ran or not, as in the Excel’s summary (last season ${fmt(ly0.mc)} in ${wsimStName(C0.st)}; ${fmt(piMc)} of them PI, which has no machines this season: without PI last season’s average is ${acF(lyNoPi.avg)} ac per machine${C0.org==='ALL'&&C0.pi?`, against ${acF(ly0.avg)} with it`:''}). Bayer’s sheet is read from 1 Nov, so its October acres are not counted. ${WRET.bayerErr?'⚠ Bayer’s sheet did not load: Bayer figures read 0. ':''}Last season’s data: <i>last_year_rabi_data.xlsx</i>, Raw data tab.</div>`;
+  const ly0=wsimLy('ALL',C0.sts,true,W.basis), lyNoPi=wsimLy('ALL',C0.sts,false,W.basis), piMc=ly0.den-lyNoPi.den;
+  const notes = `<div style="font-size:12.5px;color:${W2.ink2};line-height:1.6;margin-top:${mob?12:16}px">Acres are IoT acres in both seasons. ${W.basis==='ran'?'Machines are those that ran (IoT acres on at least one day): for the target, any day of last season; for “by this date”, up to that date; this season, up to '+wpDate(W.D)+'. The projection divides by the machines that have run so far.':'Machines are every machine on the sheet, ran or not, as in the Excel’s summary.'} (Last season ${fmt(ly0.den)} in ${wsimStName(C0.st)}; ${fmt(piMc)} of them PI, which has no machines this season: without PI last season’s average is ${acF(lyNoPi.avg)} ac per machine${C0.org==='ALL'&&C0.pi?`, against ${acF(ly0.avg)} with it`:''}). Bayer’s sheet is read from 1 Nov, so its October acres are not counted. ${WRET.bayerErr?'⚠ Bayer’s sheet did not load: Bayer figures read 0. ':''}Last season’s data: <i>last_year_rabi_data.xlsx</i>, Raw data tab.</div>`;
   const head0 = `<div style="margin-bottom:${mob?12:16}px"><div style="font-size:${mob?18:20}px;font-weight:600">Season simulator</div><div style="font-size:13.5px;color:${W2.ink2};margin-top:2px;line-height:1.5">${gapLine}</div></div>`;
-  return head0 + controls + tiles + sim + brk + notes;
+  return head0 + controls + tiles + sim + monCard + brk + notes;
+}
+// Month by month, both seasons: acres, machines that ran, acres each running machine a day, and acres per machine
+// (÷ the page's denominator, so the months add up to the season figures above). This season's months after the data
+// day carry the simulated acres (the sliders' machines × acres each), marked as such. Re-drawn with the sliders.
+const WSIM_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function wsimMonthHTML(mob){
+  const C0=wsimScope(), W=wsimModel(C0.org, C0.sts, C0.end, state.wsimRun, state.wsimApr, C0.pi), ly=W.ly, cu=W.cu;
+  const months=[]; for(let m=`${W.cu.first.slice(0,7)}`; m<=W.end.slice(0,7); ){ months.push(m); const y=+m.slice(0,4), mo=+m.slice(5,7); m = mo===12 ? `${y+1}-01` : `${y}-${String(mo+1).padStart(2,'0')}`; }
+  if(months.length && months[0] > `${months[0].slice(0,4)}-10`) months.unshift(`${months[0].slice(0,4)}-10`);
+  let lyCum=0, tyCum=0;
+  const rows = months.map(mk=>{
+    const lk=(+mk.slice(0,4)-1)+mk.slice(4), mo=mk.slice(5,7);
+    let la=0, lr=0, ln=0; ly.days.forEach((d,i)=>{ if(d.slice(0,7)===lk){ la+=ly.iot[i]; lr+=ly.ran[i]; ln++; } });
+    let ta=0, tr=0; cu.days.forEach((d,i)=>{ if(d.slice(0,7)===mk){ ta+=cu.iot[i]; tr+=cu.ran[i]; } });
+    const mEnd = (()=>{ const y=+mk.slice(0,4), m=+mo; return new Date(Date.UTC(y, m, 0)).toISOString().slice(0,10); })();
+    const s0 = mk+'-01' > W.D ? mk+'-01' : wsimAdd(W.D,1), s1 = mEnd < W.end ? mEnd : W.end, simDays = s1>=s0 ? wsimGap(s0,s1)+1 : 0, sim = simDays*W.daily;
+    lyCum+=la; tyCum+=ta+sim;
+    return { mk, name:WSIM_MON[+mo-1], lyHas:ln>0, la, lRan:ly.mRan[mo]||0, lEach: lr?la/lr:null, lPer: ly.den?la/ly.den:0, lCum: ly.den?lyCum/ly.den:0,
+      ta, sim, simDays, actual: mk+'-01'<=W.D, tRan:cu.mRan[mo]||0, tEach: tr?ta/tr:null, tPer: W.N?(ta+sim)/W.N:0, tCum: W.N?tyCum/W.N:0 };
+  });
+  const tot = { la:ly.total, ta:cu.total, sim:rows.reduce((a,r)=>a+r.sim,0), lPer:ly.avg, tPer:W.projPer };
+  const lr=ly.ran.reduce((a,b)=>a+b,0), tr=cu.ran.reduce((a,b)=>a+b,0);
+  const simC='#1D4F80', dash='<span style="color:#8A94A0">—</span>';
+  const diff = (t,l,has) => { if(!has) return dash; const d=t-l, up=d>=0; return `<span style="color:${up?W2.actD:W2.brkD};font-weight:600">${up?'▲ +':'▼ −'}${acF(Math.abs(d)>=10?Math.round(Math.abs(d)):Math.abs(d))}</span>`; };
+  const den = W.basis==='ran' ? 'machines that ran' : 'all machines on the sheet';
+  const title = `<div style="padding:${mob?'16px 16px 10px':'18px 22px 12px'}"><div style="font-size:${mob?16:17}px;font-weight:600">Month by month, this season against last</div>
+    <div style="font-size:13px;color:${W2.ink2};margin-top:2px;line-height:1.45">Acres per machine = the month’s IoT acres ÷ ${den} (this season ${fmt(W.N)}, last season ${fmt(ly.den)}), so the months add up to the season. <span style="color:${simC}">Blue</span> = simulated from ${wpDate(wsimAdd(W.D,1))} with the values above (${fmt(Math.round(W.R))} machines × ${wsimR1(W.P)} ac a day).</div></div>`;
+  const tyAc = r => r.sim>0 ? `${r.ta>0?acF(Math.round(r.ta))+' + ':''}<span style="color:${simC}">${acF(Math.round(r.sim))}</span>` : acF(Math.round(r.ta));
+  const tyPer = r => r.sim>0 ? `<span style="color:${simC}">${acF(r.tPer)}</span>` : acF(r.tPer);
+  if(mob){
+    const tr2 = (lab,t,l) => `<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid ${W2.line2};font-size:13px"><span style="color:${W2.ink2}">${lab}</span><span style="text-align:right;font-variant-numeric:tabular-nums">${t}</span><span style="text-align:right;font-variant-numeric:tabular-nums">${l}</span></div>`;
+    const card = (nm,r,isTot) => `<div style="padding:12px 16px;border-top:1px solid ${W2.line2};${isTot?`background:${W2.head}`:''}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span style="font-weight:600;font-size:14.5px">${nm}</span><span style="font-size:13px">${diff(r.tPer,r.lPer,isTot||r.lyHas)} <span style="color:${W2.ink2}">ac per machine</span></span></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:6px;font-size:12px;font-weight:600;color:${W2.ink2}"><span></span><span style="text-align:right">This season</span><span style="text-align:right">Last season</span></div>
+      ${tr2('Acres', tyAc(r), isTot||r.lyHas?acF(Math.round(r.la)):dash)}
+      ${tr2('Ac per machine', tyPer(r), isTot||r.lyHas?acF(r.lPer):dash)}
+      ${isTot?'':tr2('Machines ran', r.actual?fmt(r.tRan):dash, r.lyHas?fmt(r.lRan):dash)}
+      ${tr2('Ac each running a day', r.tEach==null?(r.sim>0?`<span style="color:${simC}">${wsimR1(W.P)}</span>`:dash):wsimR1(r.tEach), (isTot||r.lyHas)&&r.lEach!=null?wsimR1(r.lEach):dash)}
+      ${isTot?'':tr2('Season to month end, per machine', r.sim>0?`<span style="color:${simC}">${acF(r.tCum)}</span>`:acF(r.tCum), r.lyHas?acF(r.lCum):dash)}</div>`;
+    return title + rows.map(r=>card(`${r.name}${r.simDays&&r.actual?` <span style="font-size:12px;font-weight:500;color:${simC}">· ${r.simDays} days simulated</span>`:r.simDays?` <span style="font-size:12px;font-weight:500;color:${simC}">· simulated</span>`:''}`, r, false)).join('')
+      + card('Season', {...tot, tEach: tr?cu.total/tr:null, lEach: lr?ly.total/lr:null}, true);
+  }
+  const cols='minmax(56px,.7fr) 84px 72px 78px 72px 136px 72px 78px 72px 92px';
+  const hd = `<div style="display:grid;grid-template-columns:${cols};gap:8px;padding:6px 22px 0;background:${W2.head};border-top:1px solid ${W2.line2};font-size:11.5px;font-weight:600;color:${W2.ink3};text-transform:uppercase;letter-spacing:.04em">
+      <span></span><span style="grid-column:span 4;border-bottom:1px solid ${W2.line};padding-bottom:4px">Last season</span><span style="grid-column:span 4;border-bottom:1px solid ${W2.line};padding-bottom:4px">This season</span><span></span></div>
+    <div style="display:grid;grid-template-columns:${cols};gap:8px;padding:6px 22px 10px;background:${W2.head};border-bottom:1px solid ${W2.line2};font-size:12px;font-weight:600;color:${W2.ink2}">
+      <span>Month</span><span style="text-align:right">Acres</span><span style="text-align:right">Machines ran</span><span style="text-align:right">Ac each running a day</span><span style="text-align:right">Ac per machine</span>
+      <span style="text-align:right">Acres</span><span style="text-align:right">Machines ran</span><span style="text-align:right">Ac each running a day</span><span style="text-align:right">Ac per machine</span><span style="text-align:right">Difference, ac per machine</span></div>`;
+  const n = v => `<span style="text-align:right;font-variant-numeric:tabular-nums">${v}</span>`;
+  const line = (nm,r,isTot) => `<div style="display:grid;grid-template-columns:${cols};gap:8px;align-items:center;padding:11px 22px;border-bottom:1px solid ${W2.line2};font-size:13.5px;${isTot?`background:${W2.head};font-weight:600`:''}">
+      <span>${nm}</span>${n(isTot||r.lyHas?acF(Math.round(r.la)):dash)}${n(isTot?'':r.lyHas?fmt(r.lRan):dash)}${n((isTot||r.lyHas)&&r.lEach!=null?wsimR1(r.lEach):dash)}${n(isTot||r.lyHas?acF(r.lPer):dash)}
+      ${n(tyAc(r))}${n(isTot?'':r.actual?fmt(r.tRan):dash)}${n(r.tEach==null?(r.sim>0?`<span style="color:${simC}">${wsimR1(W.P)}</span>`:dash):wsimR1(r.tEach))}${n(tyPer(r))}${n(diff(r.tPer,r.lPer,isTot||r.lyHas))}</div>`;
+  const body = rows.map(r=>line(`${r.name}${r.simDays?`<div style="font-size:11.5px;font-weight:500;color:${simC}">${r.actual?`${r.simDays} days simulated`:'simulated'}</div>`:''}`, r, false)).join('')
+    + line('Season', {...tot, tEach: tr?cu.total/tr:null, lEach: lr?ly.total/lr:null}, true);
+  return title + `<div style="overflow-x:auto"><div style="min-width:930px">${hd}${body}</div></div>`;
 }
 // Slider moved: redraw only the result and the chart, so the drag is not interrupted by a full render.
 function wsimLive(el){
@@ -11069,6 +11136,7 @@ function wsimLive(el){
   else { state.wsimApr=v; if(state.wsimRun==null){ const C0=wsimScope(); state.wsimRun=Math.round(wsimCur(C0.org,C0.sts).p7.run); } }
   const lab=document.getElementById(el.id+'V'); if(lab) lab.textContent = el.id==='wsimRun' ? fmt(v) : wsimR1(v);
   const out=document.getElementById('wsimOut'); if(out) out.innerHTML = wsimOutHTML(state.device==='mobile');
+  const mon=document.getElementById('wsimMon'); if(mon) mon.innerHTML = wsimMonthHTML(state.device==='mobile');
 }
 
 /* ===================== Wheat North — 500 Drive (view key `w500`, `#/500-drive`, Dinesh 2026-11-17) =====================
@@ -15391,6 +15459,7 @@ app.addEventListener('click', e=>{
     case 'wsimorg': setState({wsimOrg:el.dataset.k, wsimRun:null, wsimApr:null}); break;
     case 'wsimst': setState({wsimSt:el.dataset.k, wsimRun:null, wsimApr:null}); break;
     case 'wsimpi': setState(s=>({wsimPI:s.wsimPI===false})); break;
+    case 'wsimmc': setState({wsimMc:el.dataset.k==='ran'?'ran':'all'}); track('wsim_basis',{ k:el.dataset.k }); break;
     case 'wsimenddef': setState({wsimEnd:''}); break;
     case 'wsimretry': WLY.error=''; loadWly(); break;
     case 'wsimpreset': { if(el.dataset.k==='ly'){ const C0=wsimScope(), W=wsimModel(C0.org,C0.sts,C0.end,null,null,C0.pi); setState({wsimRun:Math.round(W.lyAhead.run), wsimApr:Math.round(W.lyAhead.each*10)/10}); } else setState({wsimRun:null, wsimApr:null}); track('wsim_preset',{ k:el.dataset.k }); break; }
