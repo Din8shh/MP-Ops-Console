@@ -1239,6 +1239,15 @@ gate is what sets it. **Wheat Spray Operations — North** is Haryana + Punjab, 
     its own last-7-days pace. Bayer's sheet is read from 1 Nov, so its October acres (587 in the Excel) are not in "so far".
   · Checked 1 Dec against the Excel (mocked sheets, no Google access from the build box): 1,07,183 ac ÷ 423 machines = 253 to
     30 Nov (Excel 1,08,118 incl. Bayer October and 40 duplicated machine-days); last season 489 / 402 by 30 Nov. 1280 and 375 px.
+  · **Per machine over: All machines · Machines that ran** (`state.wsimMc`, Dinesh 2026-12-01), the first control, and it
+    drives EVERY per-machine figure on the page (tiles, verdict, chart, month table, by-project table). Ran = IoT acres > 0 on
+    at least one day: last season's target ÷ machines that ran in the season (`ranEver`, 565 of 619 → 536 ac); "by this date"
+    ÷ machines that had run by that date (`ranTo`, per day in `wheat-ly.js`); this season ÷ machines that have run so far
+    (411 of 423 → 261 ac), and the projection divides by that same count. The fleet (slider max) stays every machine.
+  · **Month by month** card (`wsimMonthHTML`, `#wsimMon`, redrawn with the sliders by `wsimLive`): Oct → the end date's month,
+    each season's acres, machines that ran in the month (`mRan`, distinct), acres each running machine a day, acres per
+    machine (÷ the page's denominator, so months add up to the season figures) and the difference. This season's days after
+    the data day carry the simulated acres, in blue. Desktop grid (min-width 930, fits at 1280); phone a card per month.
 - **Deployed / All machines + Didn't run breakup (Dinesh 2026-11-12, Wheat ADMIN only — team logins unchanged).**
   · **Deployed = `handover_status` "Done" (old "Yes"), the sheet's own word for UPL AND SWAL** (`m.depA`, set in `wretBuild`);
     the team logins' SWAL step-behind reading (`wStageOf`) does not apply here. Bayer has no status, so every Bayer machine counts.
