@@ -1264,6 +1264,12 @@ gate is what sets it. **Wheat Spray Operations — North** is Haryana + Punjab, 
     "Ran" follows the measure. Last season on booking: 2,10,731 ac ÷ 619 = 340; PI reported only 356 ac, so the note says to
     leave PI out on booking acres. `wheat-ly.js` is imported as `?v=3` — **bump it whenever the file's shape changes**, or
     browsers keep the old module (that is what blanked last season's "Machines ran" after #10).
+  · **Dates filter (`state.wsimFrom` / `wsimTo`, `wsimRng`, Dinesh 2026-12-01)**, first in the controls row. From (default 15 Oct)
+    trims BOTH seasons — last season from the same calendar date, so the target becomes last season From → 31 Dec ÷ its machines;
+    To (default the data day) reads this season AS IT STOOD that day: acres after it are left out, the last 7 days end there and the
+    simulation runs from the next day (an amber line says so). Every tile, the month table, the chart and the by-project table
+    follow. Machines that ran inside a range are DISTINCT counts from `mcs` in `wheat-ly.js` (per machine, hex-packed run days for
+    IoT and reported acres; v=4). Checked 1 Dec: 1–20 Nov = 76,343 ac / 405 ran this season, last season 1 Nov – 31 Dec 2,81,532 ac.
 - **Deployed / All machines + Didn't run breakup (Dinesh 2026-11-12, Wheat ADMIN only — team logins unchanged).**
   · **Deployed = `handover_status` "Done" (old "Yes"), the sheet's own word for UPL AND SWAL** (`m.depA`, set in `wretBuild`);
     the team logins' SWAL step-behind reading (`wStageOf`) does not apply here. Bayer has no status, so every Bayer machine counts.
