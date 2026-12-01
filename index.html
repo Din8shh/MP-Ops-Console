@@ -10889,7 +10889,7 @@ function w250CSV(){
 const WLY = { loading:false, loaded:false, error:'', d:null };
 async function loadWly(){
   if(WLY.loading||WLY.loaded) return; WLY.loading=true; WLY.error='';
-  try{ const m=await import('./wheat-ly.js'); WLY.d=m.LY; WLY.loaded=true; }catch(e){ WLY.error=(e&&e.message)||'could not load'; }
+  try{ const m=await import('./wheat-ly.js?v=2'); WLY.d=m.LY; WLY.loaded=true; }catch(e){ WLY.error=(e&&e.message)||'could not load'; }
   WLY.loading=false; render();
 }
 const WSIM_ORGS = [['ALL','All projects'],['OPEN','UPL + SWAL'],['Bayer','Bayer']];
@@ -11091,7 +11091,7 @@ function wsimMonthHTML(mob){
     const mEnd = (()=>{ const y=+mk.slice(0,4), m=+mo; return new Date(Date.UTC(y, m, 0)).toISOString().slice(0,10); })();
     const s0 = mk+'-01' > W.D ? mk+'-01' : wsimAdd(W.D,1), s1 = mEnd < W.end ? mEnd : W.end, simDays = s1>=s0 ? wsimGap(s0,s1)+1 : 0, sim = simDays*W.daily;
     lyCum+=la; tyCum+=ta+sim;
-    return { mk, name:WSIM_MON[+mo-1], lyHas:ln>0, la, lRan:ly.mRan[mo]||0, lEach: lr?la/lr:null, lPer: ly.den?la/ly.den:0, lCum: ly.den?lyCum/ly.den:0,
+    return { mk, name:WSIM_MON[+mo-1], lyHas:ln>0, la, lRan:ly.mRan[mo], lEach: lr?la/lr:null, lPer: ly.den?la/ly.den:0, lCum: ly.den?lyCum/ly.den:0,
       ta, sim, simDays, actual: mk+'-01'<=W.D, tRan:cu.mRan[mo]||0, tEach: tr?ta/tr:null, tPer: W.N?(ta+sim)/W.N:0, tCum: W.N?tyCum/W.N:0 };
   });
   const tot = { la:ly.total, ta:cu.total, sim:rows.reduce((a,r)=>a+r.sim,0), lPer:ly.avg, tPer:W.projPer };
@@ -11110,11 +11110,11 @@ function wsimMonthHTML(mob){
       <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:6px;font-size:12px;font-weight:600;color:${W2.ink2}"><span></span><span style="text-align:right">This season</span><span style="text-align:right">Last season</span></div>
       ${tr2('Acres', tyAc(r), isTot||r.lyHas?acF(Math.round(r.la)):dash)}
       ${tr2('Ac per machine', tyPer(r), isTot||r.lyHas?acF(r.lPer):dash)}
-      ${isTot?'':tr2('Machines ran', r.actual?fmt(r.tRan):dash, r.lyHas?fmt(r.lRan):dash)}
+      ${tr2(isTot?'Machines ran, season':'Machines ran', isTot||r.actual?fmt(r.tRan):dash, (isTot||r.lyHas)&&r.lRan!=null?fmt(r.lRan):dash)}
       ${tr2('Ac each running a day', r.tEach==null?(r.sim>0?`<span style="color:${simC}">${wsimR1(W.P)}</span>`:dash):wsimR1(r.tEach), (isTot||r.lyHas)&&r.lEach!=null?wsimR1(r.lEach):dash)}
       ${isTot?'':tr2('Season to month end, per machine', r.sim>0?`<span style="color:${simC}">${acF(r.tCum)}</span>`:acF(r.tCum), r.lyHas?acF(r.lCum):dash)}</div>`;
     return title + rows.map(r=>card(`${r.name}${r.simDays&&r.actual?` <span style="font-size:12px;font-weight:500;color:${simC}">· ${r.simDays} days simulated</span>`:r.simDays?` <span style="font-size:12px;font-weight:500;color:${simC}">· simulated</span>`:''}`, r, false)).join('')
-      + card('Season', {...tot, tEach: tr?cu.total/tr:null, lEach: lr?ly.total/lr:null}, true);
+      + card('Season', {...tot, lRan:ly.ranEver, tRan:cu.ranEver, tEach: tr?cu.total/tr:null, lEach: lr?ly.total/lr:null}, true);
   }
   const cols='minmax(56px,.7fr) 84px 72px 78px 72px 136px 72px 78px 72px 92px';
   const hd = `<div style="display:grid;grid-template-columns:${cols};gap:8px;padding:6px 22px 0;background:${W2.head};border-top:1px solid ${W2.line2};font-size:11.5px;font-weight:600;color:${W2.ink3};text-transform:uppercase;letter-spacing:.04em">
@@ -11124,10 +11124,10 @@ function wsimMonthHTML(mob){
       <span style="text-align:right">Acres</span><span style="text-align:right">Machines ran</span><span style="text-align:right">Ac each running a day</span><span style="text-align:right">Ac per machine</span><span style="text-align:right">Difference, ac per machine</span></div>`;
   const n = v => `<span style="text-align:right;font-variant-numeric:tabular-nums">${v}</span>`;
   const line = (nm,r,isTot) => `<div style="display:grid;grid-template-columns:${cols};gap:8px;align-items:center;padding:11px 22px;border-bottom:1px solid ${W2.line2};font-size:13.5px;${isTot?`background:${W2.head};font-weight:600`:''}">
-      <span>${nm}</span>${n(isTot||r.lyHas?acF(Math.round(r.la)):dash)}${n(isTot?'':r.lyHas?fmt(r.lRan):dash)}${n((isTot||r.lyHas)&&r.lEach!=null?wsimR1(r.lEach):dash)}${n(isTot||r.lyHas?acF(r.lPer):dash)}
-      ${n(tyAc(r))}${n(isTot?'':r.actual?fmt(r.tRan):dash)}${n(r.tEach==null?(r.sim>0?`<span style="color:${simC}">${wsimR1(W.P)}</span>`:dash):wsimR1(r.tEach))}${n(tyPer(r))}${n(diff(r.tPer,r.lPer,isTot||r.lyHas))}</div>`;
+      <span>${nm}</span>${n(isTot||r.lyHas?acF(Math.round(r.la)):dash)}${n((isTot||r.lyHas)&&r.lRan!=null?fmt(r.lRan):dash)}${n((isTot||r.lyHas)&&r.lEach!=null?wsimR1(r.lEach):dash)}${n(isTot||r.lyHas?acF(r.lPer):dash)}
+      ${n(tyAc(r))}${n(isTot||r.actual?fmt(r.tRan):dash)}${n(r.tEach==null?(r.sim>0?`<span style="color:${simC}">${wsimR1(W.P)}</span>`:dash):wsimR1(r.tEach))}${n(tyPer(r))}${n(diff(r.tPer,r.lPer,isTot||r.lyHas))}</div>`;
   const body = rows.map(r=>line(`${r.name}${r.simDays?`<div style="font-size:11.5px;font-weight:500;color:${simC}">${r.actual?`${r.simDays} days simulated`:'simulated'}</div>`:''}`, r, false)).join('')
-    + line('Season', {...tot, tEach: tr?cu.total/tr:null, lEach: lr?ly.total/lr:null}, true);
+    + line('Season', {...tot, lRan:ly.ranEver, tRan:cu.ranEver, tEach: tr?cu.total/tr:null, lEach: lr?ly.total/lr:null}, true);
   return title + `<div style="overflow-x:auto"><div style="min-width:930px">${hd}${body}</div></div>`;
 }
 // Slider moved: redraw only the result and the chart, so the drag is not interrupted by a full render.
