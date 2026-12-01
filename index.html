@@ -11119,43 +11119,47 @@ function wsimMonthHTML(mob){
   const lr=ly.ran.reduce((a,b)=>a+b,0), tr=cu.ran.reduce((a,b)=>a+b,0);
   const tot = { la:ly.total, ta:cu.total, sim:rows.reduce((a,r)=>a+r.sim,0), need:rows.reduce((a,r)=>a+r.need,0), lyHas:true, actual:true,
     lRan:ly.ranEver, tRan:cu.ranEver, tgt:W.target, tEach: tr?cu.total/tr:null, lEach: lr?ly.total/lr:null, lPer:ly.avg, tPer:W.projPer };
-  const simC='#1D4F80', dash='<span style="color:#8A94A0">—</span>', sub=(t,c)=>`<div style="font-size:11.5px;font-weight:500;color:${c||W2.ink2};line-height:1.3">${t}</div>`;
-  const diff = (t,l,has) => { if(!has) return dash; const d=t-l, up=d>=0; return `<span style="color:${up?W2.actD:W2.brkD};font-weight:600">${up?'▲ +':'▼ −'}${acF(Math.abs(d)>=10?Math.round(Math.abs(d)):Math.abs(d))}</span>`; };
-  // This season's acres: actual + simulated in blue; under it, what the month needs and whether the simulation covers it.
-  const tyAc = r => { const tot2=r.ta+r.sim, main = r.sim>0 ? `<span style="color:${simC}">${acF(Math.round(tot2))}</span>` : acF(Math.round(tot2));
-    const parts=[]; if(r.sim>0 && r.ta>0) parts.push(sub(`${acF(Math.round(r.ta))} done + ${acF(Math.round(r.sim))} sim`, simC));
-    if(r.tgt){ const ok=tot2>=r.tgt-0.5; parts.push(sub(`target ${acF(Math.round(r.tgt))} ${ok?'✓':'✗'}`, ok?W2.actD:W2.brkD)); }
-    else if(r.need>0){ const ok=r.sim>=r.need-0.5; parts.push(sub(`need ${acF(Math.round(r.need))} ${ok?'✓':'✗'}`, ok?W2.actD:W2.brkD)); }
-    return main + parts.join(''); };
-  const tyPer = r => r.sim>0 ? `<span style="color:${simC}">${acF(r.tPer)}</span>` : acF(r.tPer);
-  const lyRan = r => r.lyHas && r.lRan!=null ? fmt(r.lRan) + (r.lEach!=null?sub(`${wsimR1(r.lEach)} ac`):'') : dash;
-  const tyRan = r => (r.actual ? fmt(r.tRan) : r.sim>0 ? `<span style="color:${simC}">${fmt(Math.round(W.R))}/day</span>` : dash)
-    + (r.tEach!=null ? sub(`${wsimR1(r.tEach)} ac`) : r.sim>0 ? sub(`${wsimR1(W.P)} ac`, simC) : '');
+  const simC='#1D4F80', dash='<span style="color:#8A94A0">—</span>', lyC=W2.ink2;
+  // Laid out by MEASURE: one band per measure, one column per month (+ Season). In each cell this season is the big
+  // figure and last season sits under it, so a month is read top to bottom and a measure left to right.
+  const cols = [...rows.map(r=>({ ...r, kind: r.simDays ? (r.actual ? 'part' : 'sim') : 'done' })), { ...tot, name:'Season', kind:'tot', simDays:0 }];
+  const n = cols.length, mw = mob ? 64 : 92;
+  // On a phone an acre figure of a lakh or more is written in lakhs (2.28 L), or it does not fit a quarter of the screen.
+  const acM = v => mob && Math.abs(v)>=1e5 ? `${(v/1e5).toFixed(2)} L` : acF(Math.round(v));
+  const grid = `display:grid;grid-template-columns:repeat(${n},minmax(${mob?0:mw}px,1fr));column-gap:${mob?4:6}px`;
+  const colBg = c => c.kind==='tot' ? W2.head : c.kind!=='done' ? '#FFF8EC' : '#fff';
+  const tag = c => c.kind==='done' ? 'actual' : c.kind==='part' ? `${c.simDays} days simulated` : c.kind==='sim' ? 'simulated' : 'whole season';
+  const head = `<div style="${grid};padding:0 ${mob?10:16}px">${cols.map(c=>`<div style="background:${colBg(c)};border-radius:10px 10px 0 0;padding:10px ${mob?6:10}px 8px;text-align:right">
+      <div style="font-size:${mob?14:15}px;font-weight:700;color:${W2.ink}">${c.name}</div><div style="font-size:11px;font-weight:500;color:${c.kind==='done'||c.kind==='tot'?W2.ink3:simC}">${tag(c)}</div></div>`).join('')}</div>`;
+  const ty = (v, c, strong) => `<div style="${w2num(mob?(strong?16:14.5):(strong?19:16),strong?700:600, c.simDays>0?simC:W2.ink)};line-height:1.2">${v}</div>`;
+  const lyL = (v, has=true) => `<div style="font-size:${mob?11.5:12}px;color:${lyC};margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap">${has?`LY ${v}`:'LY —'}</div>`;
+  const chip = (txt, ok) => `<div style="display:inline-block;margin-top:4px;padding:1px 6px;border-radius:999px;font-size:${mob?10.5:11.5}px;font-weight:600;background:${ok?'#E6F4EC':'#FBE6E3'};color:${ok?W2.actD:W2.brkD};white-space:nowrap">${txt}</div>`;
+  const diffChip = (t,l,has) => { if(!has) return ''; const d=t-l, up=d>=0, v=Math.abs(d)>=10?Math.round(Math.abs(d)):Math.round(Math.abs(d)*10)/10; return chip(`${up?'▲ +':'▼ −'}${acF(v)}`, up); };
+  const band = (label, hint, cell, key) => `<div style="${grid};padding:0 ${mob?10:16}px">
+      <div style="grid-column:1/-1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:${key?'12px':'10px'} ${mob?6:10}px 4px;border-top:1px solid ${W2.line2}"><span style="font-size:${mob?12:12.5}px;font-weight:700;color:${key?W2.ink:W2.ink2};text-transform:uppercase;letter-spacing:.05em">${label}</span><span style="font-size:12px;color:${W2.ink3}">${hint}</span></div>
+      ${cols.map(c=>`<div style="background:${colBg(c)};padding:4px ${mob?6:10}px 10px;text-align:right;min-width:0">${cell(c)}</div>`).join('')}</div>`;
+  const perMc = c => ty(c.simDays>0||c.kind==='tot'&&c.sim>0 ? acF(c.tPer) : acF(c.tPer), c, true) + lyL(acF(c.lPer), c.lyHas) + diffChip(c.tPer, c.lPer, c.lyHas);
+  const acres = c => { const total=c.ta+c.sim;
+    let x = ty(acM(total), c) + lyL(acM(c.la), c.lyHas);
+    if(c.kind==='part') x += `<div style="font-size:11px;color:${simC};margin-top:2px">${acM(c.ta)} done + ${acM(c.sim)}</div>`;
+    if(c.kind==='tot' && c.sim>0) x += `<div style="font-size:11px;color:${simC};margin-top:2px">incl. ${acM(c.sim)} sim</div>`;
+    if(c.tgt) x += chip(`${mob?'':'target '}${acM(c.tgt)} ${total>=c.tgt-0.5?'✓':'✗'}`, total>=c.tgt-0.5);
+    else if(c.need>0) x += chip(`${mob?'':'need '}${acM(c.need)} ${c.sim>=c.need-0.5?'✓':'✗'}`, c.sim>=c.need-0.5);
+    return x; };
+  const ran = c => ty(c.actual ? fmt(c.tRan) : c.sim>0 ? `${fmt(Math.round(W.R))}<span style="font-size:11px;font-weight:500">/day</span>` : '—', c) + lyL(c.lRan!=null?fmt(c.lRan):'—', c.lyHas && c.lRan!=null);
+  const each = c => ty(c.tEach!=null ? wsimR1(c.tEach) : c.sim>0 ? wsimR1(W.P) : '—', c) + lyL(c.lEach!=null?wsimR1(c.lEach):'—', c.lyHas && c.lEach!=null);
+  const unit = W.ly.meas==='rep' ? 'booking acres' : 'IoT acres';
   const den = W.basis==='ran' ? 'machines that ran' : 'all machines';
-  const title = `<div style="padding:${mob?'16px 16px 10px':'16px 16px 10px'}"><div style="font-size:${mob?16:17}px;font-weight:600">Month by month</div>
-    <div style="font-size:12.5px;color:${W2.ink2};margin-top:2px;line-height:1.45">Per machine = acres ÷ ${den} (${fmt(W.N)} now, ${fmt(ly.den)} last season). <span style="color:${simC}">Blue</span> = simulated; “need” = the acres that month must add to reach ${acF(Math.round(ly.avg))}.</div></div>`;
-  const hiBg = '#FFF8EC';
-  if(mob){
-    const tr2 = (lab,t,l) => `<div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid ${W2.line2};font-size:13px"><span style="color:${W2.ink2}">${lab}</span><span style="text-align:right;font-variant-numeric:tabular-nums">${t}</span><span style="text-align:right;font-variant-numeric:tabular-nums">${l}</span></div>`;
-    const card = (nm,r,isTot) => `<div style="padding:12px 16px;border-top:1px solid ${W2.line2};${isTot?`background:${W2.head}`:r.simDays?`background:${hiBg}`:''}">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span style="font-weight:600;font-size:14.5px">${nm}</span><span style="font-size:13px">${diff(r.tPer,r.lPer,r.lyHas)} <span style="color:${W2.ink2}">per machine</span></span></div>
-      <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:6px;font-size:12px;font-weight:600;color:${W2.ink2}"><span></span><span style="text-align:right">This season</span><span style="text-align:right">Last season</span></div>
-      ${tr2('Acres', tyAc(r), r.lyHas?acF(Math.round(r.la)):dash)}
-      ${tr2('Per machine', tyPer(r), r.lyHas?acF(r.lPer):dash)}
-      ${tr2(isTot?'Machines ran, season':'Machines ran', tyRan(r), lyRan(r))}</div>`;
-    return title + rows.map(r=>card(`${r.name}${r.simDays?` <span style="font-size:12px;font-weight:500;color:${simC}">· ${r.actual?`${r.simDays} days simulated`:'simulated'}</span>`:''}`, r, false)).join('') + card('Season', tot, true);
-  }
-  const cols='minmax(44px,.6fr) 70px 64px 52px minmax(104px,1.3fr) 66px 56px 62px';
-  const hd = `<div style="display:grid;grid-template-columns:${cols};gap:8px;padding:6px 16px 0;background:${W2.head};border-top:1px solid ${W2.line2};font-size:11px;font-weight:600;color:${W2.ink3};text-transform:uppercase;letter-spacing:.04em">
-      <span></span><span style="grid-column:span 3;border-bottom:1px solid ${W2.line};padding-bottom:4px">Last season</span><span style="grid-column:span 3;border-bottom:1px solid ${W2.line};padding-bottom:4px">This season</span><span></span></div>
-    <div style="display:grid;grid-template-columns:${cols};gap:8px;padding:6px 16px 8px;background:${W2.head};border-bottom:1px solid ${W2.line2};font-size:12px;font-weight:600;color:${W2.ink2}">
-      <span>Month</span><span style="text-align:right">Acres</span><span style="text-align:right">Ran · ac each/day</span><span style="text-align:right">Per mc</span>
-      <span style="text-align:right">Acres</span><span style="text-align:right">Ran · ac each/day</span><span style="text-align:right">Per mc</span><span style="text-align:right">Diff per mc</span></div>`;
-  const n = v => `<span style="text-align:right;font-variant-numeric:tabular-nums">${v}</span>`;
-  const line = (nm,r,isTot) => `<div style="display:grid;grid-template-columns:${cols};gap:8px;align-items:start;padding:9px 16px;border-bottom:1px solid ${W2.line2};font-size:13.5px;${isTot?`background:${W2.head};font-weight:600`:r.simDays?`background:${hiBg}`:''}">
-      <span>${nm}</span>${n(r.lyHas?acF(Math.round(r.la)):dash)}${n(lyRan(r))}${n(r.lyHas?acF(r.lPer):dash)}
-      ${n(tyAc(r))}${n(tyRan(r))}${n(tyPer(r))}${n(diff(r.tPer,r.lPer,r.lyHas))}</div>`;
-  return title + hd + rows.map(r=>line(`${r.name}${r.simDays?sub(r.actual?`${r.simDays}d sim`:'sim', simC):''}`, r, false)).join('') + line('Season', tot, true);
+  const title = `<div style="padding:${mob?'16px 16px 12px':'16px 16px 12px'}">
+      <div style="display:flex;align-items:baseline;gap:8px 12px;flex-wrap:wrap"><span style="font-size:${mob?16:17}px;font-weight:600;margin-right:auto">Month by month</span>
+        <span style="display:inline-flex;gap:12px;font-size:12px;color:${W2.ink2}"><span><b style="color:${W2.ink}">Big</b> = this season</span><span>LY = last season</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#FFF8EC;border:1px solid #F1DDB8;vertical-align:-1px"></span> <span style="color:${simC}">simulated</span></span></span></div>
+      <div style="font-size:12.5px;color:${W2.ink2};margin-top:3px;line-height:1.45">The months add up to the Season column. ${mob?'The green / red tag under acres is':'“Need”, “target” ='} the ${unit} a month (or the season) must reach for ${acF(Math.round(ly.avg))} per machine${mob?'; L = lakh':''}.</div></div>`;
+  return title + head
+    + band('Acres per machine', `${unit} ÷ ${den} · ${fmt(W.N)} now, ${fmt(ly.den)} LY`, perMc, true)
+    + band('Acres', unit, acres)
+    + band('Machines ran', 'in the month', ran)
+    + band('Acres each a day', 'per running machine', each)
+    + `<div style="${grid};padding:0 ${mob?10:16}px 14px">${cols.map(c=>`<div style="background:${colBg(c)};height:8px;border-radius:0 0 10px 10px"></div>`).join('')}</div>`;
 }
 // Slider moved: redraw only the result and the chart, so the drag is not interrupted by a full render.
 function wsimLive(el){
