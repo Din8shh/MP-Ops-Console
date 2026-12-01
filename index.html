@@ -8899,8 +8899,7 @@ function wplanBodyHTML(mob){
   const clearBtn = A.narrowed||wDayOn()||wDepAll() ? B.ghost('wpclear','Clear') : '';
   const sortSel = B.sortSel('wpSortSel','Sort retailers by',WP_SORTS,A.sort);
   const controls = mob
-    ? `<div style="display:flex;gap:8px">${search}${B.filtersBtn('wpsheet',A.nF+(wDayOn()?1:0)+(wDepAll()?1:0))}</div>
-       <div style="display:flex;gap:8px;margin-top:8px">${sortSel}${clearBtn}${csvBtn}</div>`
+    ? mFbarHTML(search+B.filtersBtn('wpsheet',A.nF+(wDayOn()?1:0)+(wDepAll()?1:0)), sortSel+clearBtn+csvBtn)
     : `<div style="display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap">${wpFilterFields(A,false)}</div>
        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px">${search}${clearBtn}<div style="flex:1"></div>${B.stamp('wpretry')}${csvBtn}</div>`;
   const showSt = !A.st;
@@ -8958,7 +8957,7 @@ function wplanBodyHTML(mob){
       <div style="overflow-x:auto"><div style="min-width:1250px">${head}${body}</div></div>`, 'overflow:hidden;margin-top:16px');
   }
   // Phone: the answer first (Mobile First — content before controls), then the controls that narrow the list below.
-  return mob ? kpis + `<div style="margin-top:12px">${controls}</div>` + list : controls + kpis + list;
+  return mob ? controls + `<div style="margin-top:12px">${kpis}</div>` + list : controls + kpis + list;
 }
 function wplanViewHTML(v){ return `<section style="padding:24px 32px">${wplanBodyHTML(false)}</section>`; }
 // Machine details (the drawer on desktop, the sheet on a phone) — opened from a machine row with `wpmc`.
@@ -9234,6 +9233,15 @@ function wtSpark(series, days, w){
 // The Territory page's controls — shared with the Wheat map, which reads the same filters (agreed 2026-10-28), so a
 // territory picked on one page is still picked on the other. The map has no table, so no sort.
 // `o` lets another page on the same scope (the Area managers page) bring its own sort, CSV and search wording.
+// THE PHONE FILTER BAR (Dinesh 2026-12-01: "the filters are after 2 scrolls in the mobile view — bring them to the top").
+// Every Wheat page with filters opens on them: search + Filters (with its count) ride a STICKY strip under the header, so
+// a filter is one tap away however far down the list you are; sort / Clear / CSV sit in the row under it and scroll away.
+// The KPI strip follows the controls on the phone (it used to come first, ~750px tall on Territory). The negative margins
+// cancel the scroller's 14px top spacer and 16px gutters so the strip runs edge to edge and meets the header.
+function mFbarHTML(row1, row2, end){
+  return `<div class="mFbar" style="position:sticky;top:0;z-index:6;margin:-14px -16px 0;padding:10px 16px;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid ${W2.line}"><div style="display:flex;gap:8px">${row1}</div></div>`
+    + (row2 ? `<div style="display:flex;gap:8px;margin-top:10px;${end?'justify-content:flex-end':''}">${row2}</div>` : '<div style="height:2px"></div>');
+}
 function wtControlsHTML(A, mob, withSort, o){
   const S=state, B=wpBits(mob); o=o||{};
   const search = B.search(o.sid||'wtSearch', o.ph ? o.ph[mob?0:1] : mob?'Search territory, TM, machine…':'Search territory, TM, machine, person', o.sid?o.q:S.wtQ);
@@ -9241,8 +9249,7 @@ function wtControlsHTML(A, mob, withSort, o){
   const clearBtn = A.narrowed||wDayOn()||wDepAll() ? B.ghost('wtclear','Clear') : '';
   const sortSel = o.sort ? B.sortSel(...o.sort) : withSort ? B.sortSel('wtSortSel','Sort territories by',WT_SORTS,A.sort) : '';
   return mob
-    ? `<div style="display:flex;gap:8px">${search}${B.filtersBtn('wtsheet',A.nF+(wDayOn()?1:0)+(wDepAll()?1:0))}</div>
-       <div style="display:flex;gap:8px;margin-top:8px;${withSort?'':'justify-content:flex-end'}">${sortSel}${clearBtn}${csvBtn}</div>`
+    ? mFbarHTML(search+B.filtersBtn('wtsheet',A.nF+(wDayOn()?1:0)+(wDepAll()?1:0)), sortSel+clearBtn+csvBtn, !withSort)
     : `<div style="display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap">${wtFilterFields(A,false)}</div>
        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px">${search}${clearBtn}<div style="flex:1"></div>${B.stamp('wpretry')}${csvBtn}</div>`;
 }
@@ -9332,7 +9339,7 @@ function wterrBodyHTML(mob){
     list = B.cardBox(`<div style="padding:18px 22px;border-bottom:1px solid ${W2.line2}"><div style="font-size:16px;font-weight:600">Territories · ${fmt(A.rows.filter(r=>!r.none).length)}${A.none?` <span style="font-weight:500;font-size:14px;color:${W2.idleD}">+ ${fmt(A.none.n)} machines without a territory</span>`:''}</div><div style="font-size:13.5px;color:${W2.ink2};margin-top:2px">Sorted by ${E(sortName.toLowerCase())} · click a territory for its machines, a machine number for its details · plan is each retailer’s plan, split over his machines</div></div>
       <div style="overflow-x:auto"><div style="min-width:1280px">${head}${body}</div></div>`, 'overflow:hidden;margin-top:16px');
   }
-  return mob ? kpis + trend + `<div style="margin-top:12px">${controls}</div>` + list : controls + kpis + trend + list;
+  return mob ? controls + `<div style="margin-top:12px">${kpis}</div>` + trend + list : controls + kpis + trend + list;
 }
 // The KPI strip, in two labelled pieces (asked by Dinesh 2026-10-30): Machines (did the fleet work) and Acres.
 // The ACRES piece is two cards, day on the left and total on the right of each: Acres sprayed and Scanned acres. A figure
@@ -9738,7 +9745,7 @@ function wamBodyHTML(mob){
     list = B.cardBox(`<div style="padding:18px 22px;border-bottom:1px solid ${W2.line2}"><div style="font-size:16px;font-weight:600">Area managers · ${fmt(W.named.length)}${W.none?` <span style="font-weight:500;font-size:14px;color:${W2.idleD}">+ ${fmt(W.none.n)} machines with no operator mapped</span>`:''}</div><div style="font-size:13.5px;color:${W2.ink2};margin-top:2px">Sorted by ${E(sortName)} · click an AM for his CIs, a CI for its machines, a machine number for its details · plan is each retailer’s plan, split over his machines</div></div>
       <div style="overflow-x:auto"><div style="min-width:1230px">${head}${body}</div></div>`, 'overflow:hidden;margin-top:16px');
   }
-  return mob ? kpis + `<div style="margin-top:12px">${controls}</div>` + list : controls + kpis + list;
+  return mob ? controls + `<div style="margin-top:12px">${kpis}</div>` + list : controls + kpis + list;
 }
 /* ===================== Wheat North — TM → FO summary (view key `wfo`) =====================
    Page 5 of the Wheat rebuild (asked 2026-10-29). One row per TERRITORY MANAGER, opening to his FOs, each FO to his
@@ -9905,7 +9912,7 @@ function wfoBodyHTML(mob){
     list = B.cardBox(`<div style="padding:18px 22px;border-bottom:1px solid ${W2.line2};display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap"><div style="flex:1;min-width:280px"><div style="font-size:16px;font-weight:600">Territory managers · ${fmt(W.tmN)}${W.noFoMc?` <span style="font-weight:500;font-size:14px;color:${W2.idleD}">+ ${fmt(W.noFoMc)} machines with no FO named</span>`:''}</div><div style="font-size:13.5px;color:${W2.ink2};margin-top:2px">Sorted by ${E(sortName)} · click a TM for his FOs, an FO for his machines · bookings and acres to ${E(day)}</div></div>${onSeg}</div>
       <div style="overflow-x:auto"><div style="min-width:940px">${head}${body}</div></div>`, 'overflow:hidden;margin-top:16px');
   }
-  return mob ? strip + app + `<div style="margin-top:12px">${controls}</div><div style="margin-top:12px">${onSeg}</div>` + list
+  return mob ? controls + `<div style="margin-top:12px">${onSeg}</div><div style="margin-top:12px">${strip}</div>` + app + list
     : controls + strip + app + list;
 }
 /* ===================== Wheat North — the UPL / SWAL team view (role `wteam`, asked 2026-10-29) =====================
@@ -10131,14 +10138,13 @@ function wTeamPageHTML(view, mob){
     const search=B.search('wpSearch', mob?'Search retailer, machine…':'Search retailer, machine, person', S.wpQ);
     const csvBtn=B.csv('wteamcsv',csvT), clearBtn=A.narrowed||wDayOn() ? B.ghost('wpclear','Clear') : '';
     controls = mob
-      ? `<div style="display:flex;gap:8px">${search}${B.filtersBtn('wpsheet',A.nF+(wDayOn()?1:0)+(wDepAll()?1:0))}</div>
-         <div style="display:flex;gap:8px;margin-top:8px">${B.sortSel(T.sortId,'Sort retailers by',wTeamSorts(),T.sort)}${clearBtn}${csvBtn}</div>`
+      ? mFbarHTML(search+B.filtersBtn('wpsheet',A.nF+(wDayOn()?1:0)+(wDepAll()?1:0)), B.sortSel(T.sortId,'Sort retailers by',wTeamSorts(),T.sort)+clearBtn+csvBtn)
       : `<div style="display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap">${wpFilterFields(A,false)}</div>
          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px">${search}${clearBtn}<div style="flex:1"></div>${B.stamp('wpretry')}${csvBtn}</div>`;
   } else controls = wtControlsHTML(A, mob, true, { sort:[T.sortId, view==='wfo'?'Sort TMs and FOs by':'Sort territories by', wTeamSorts(), T.sort], csv:'wteamcsv', csvTitle:csvT,
     ph: view==='wfo' ? ['Search TM, FO, machine…','Search TM, FO, machine, retailer, person'] : null });
   const strip=wTeamStripHTML(T, F, B, mob, stale, wTeamBrkHTML(T, B, mob))+(wSwal()?wDayBarsFor(T.mcs, B, mob, A.narrowed?'what is in view':'every machine'):''), list=wTeamListHTML(T, B, mob);
-  return mob ? strip + `<div style="margin-top:12px">${controls}</div>` + list : controls + strip + list;
+  return mob ? controls + `<div style="margin-top:12px">${strip}</div>` + list : controls + strip + list;
 }
 // One line per machine shown, with the same figures as the page.
 function wTeamCSV(){
@@ -11486,7 +11492,7 @@ function wdrBodyHTML(mob){
   const sortSel = sel('wdrSortSel','Sort by',WDR_SORTS.map(([k,t])=>[k,'Sort: '+t]),Z.sort);
   const clear = Z.narrowed ? B.ghost('wdrclear','Clear') : '';
   const controls = mob
-    ? `<div style="display:flex;flex-direction:column;gap:10px">${B.search('wdrSearch','Machine or territory',S.wdrQ)}<div style="display:flex;gap:8px">${stSel}${orgSel}</div>${lyChips}<div style="display:flex;gap:8px">${sortSel}${clear}${B.csv('wdrcsv','Download as CSV')}</div>${lySeg}</div>`
+    ? mFbarHTML(B.search('wdrSearch','Machine or territory',S.wdrQ)) + `<div style="display:flex;flex-direction:column;gap:10px;margin-top:8px"><div style="display:flex;gap:8px">${stSel}${orgSel}</div>${lyChips}<div style="display:flex;gap:8px">${sortSel}${clear}${B.csv('wdrcsv','Download as CSV')}</div>${lySeg}</div>`
     : `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${B.search('wdrSearch','Search machine, territory, programme',S.wdrQ)}${stSel}${orgSel}${sortSel}${clear}<span style="flex:1"></span>${B.csv('wdrcsv',`Download the ${fmt(Z.rows.length)} machines as CSV`)}</div><div style="margin-top:10px">${lyChips}</div>`;
   const head = `<div style="margin-top:${mob?14:20}px;display:flex;${mob?'flex-direction:column;gap:10px':'align-items:flex-end;justify-content:space-between;gap:16px'}">
       <div style="min-width:0"><div style="font-size:${mob?18:20}px;font-weight:600">Dry run · this season against last</div>
@@ -11905,7 +11911,7 @@ function wmapBodyHTML(mob){
   const choro = ready ? wchoroHTML(A, mob) : '';
   // The heat map leads, the pin map follows (Dinesh 2026-11-06).
   if(team) return mob ? `<div>${controls}</div>` + choro + map : controls + choro + map;   // no admin KPI strip for a team
-  return mob ? wtStripHTML(A, mob, stale, true) + `<div style="margin-top:12px">${controls}</div>` + choro + map
+  return mob ? controls + `<div style="margin-top:12px">${wtStripHTML(A, mob, stale, true)}</div>` + choro + map
              : controls + wtStripHTML(A, mob, stale) + choro + map;
 }
 /* Territory acres map (Dinesh 2026-11-04): every DISTRICT coloured by the IoT acres of the sheet territories that sit in
@@ -14679,9 +14685,14 @@ function mMoreHTML(){
 
 function mBottomNavHTML(){
   // Five pages fit as five tabs (NN/g: 4–5). A More sheet holding ONE page was what the MP field logins got.
-  const all=mViews(), nPrim=all.length<=M_PRIMARY+1?all.length:M_PRIMARY, prim=all.slice(0,nPrim), hasMore=all.length>nPrim;
+  const all=mViews(), nPrim=all.length<=M_PRIMARY+1?all.length:M_PRIMARY, hasMore=all.length>nPrim;
+  let prim=all.slice(0,nPrim);
   if(all.length<2) return '';   // one view (Wheat's planning stage): a bar with a single tab is furniture
-  const restActive=all.slice(nPrim).some(x=>x.k===state.view);
+  // THE PAGE YOU ARE ON ALWAYS HAS A TAB (Dinesh 2026-12-01). The Wheat admin has 13 pages and the bar holds four, so on
+  // any of the other nine the bar lit only "All pages" and never said which page was open. A page reached from All pages
+  // now takes the last slot while it is open; the role's own first three tabs never move.
+  if(hasMore && !prim.some(x=>x.k===state.view)){ const cur=all.find(x=>x.k===state.view); if(cur) prim=[...prim.slice(0,nPrim-1), cur]; }
+  const restActive=false;
   if(isW2()){   // v2: the active tab's icon sits in a tinted pill, and the label carries the weight
     const wItem=(active,icon,label,attrs)=>`<button class="mNavItem" ${attrs}${active?' aria-current="page"':''} style="flex:1;min-height:56px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 0 4px;cursor:pointer;color:${active?'#7A3B06':W2.ink2};font:${active?600:500} 12px ${W2.font}"><span class="${active?'mPill':''}" style="display:flex;align-items:center;justify-content:center;width:52px;height:28px;border-radius:14px;background:${active?'linear-gradient(120deg,#FFE7D2,#DDF3E4)':'transparent'}">${icon}</span>${label}</button>`;
     return `<nav aria-label="Views" style="flex-shrink:0;background:rgba(255,255,255,.96);border-top:1px solid ${W2.line};display:flex;padding:4px 6px env(safe-area-inset-bottom);z-index:9">

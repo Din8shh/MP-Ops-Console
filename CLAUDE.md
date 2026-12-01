@@ -1455,6 +1455,13 @@ are unreachable and can be deleted).
   The old `.navbtn` / `.railNav` height clamp below no longer renders (the v2 nav simply scrolls when short).
 - The Territory / AM / Map strip left the design's Map KPI grid on 2026-10-30: it is now the Machines and Acres pieces (see the
   Territory page's notes). Wheat has no last season, so the season tile shows % of plan with no direction to colour.
+- **Phone filters come FIRST and stay in reach (Dinesh 2026-12-01: "the filters are after 2 scrolls").** `mFbarHTML(row1,row2)`
+  puts search + Filters (with its count) in a STICKY strip under the header; sort / Clear / CSV sit in the row below and scroll
+  away. Used by `wtControlsHTML` (Territory, AM, FO, Map, Top 10, 500 Drive, Acre target, Breakdowns, Machines), the Retailer
+  page (admin and team) and Dry run's search. On the phone the KPI strip now follows the controls on Retailers, Territories,
+  AMs, FOs, Map and the team pages (it used to lead, ~750px tall). A new Wheat page with filters should use the same helper.
+- **The page you are on always has a phone tab** (`mBottomNavHTML`): a page opened from All pages takes the bar's last slot
+  while it is open, so the bar never lights only "All pages". The role's first three tabs never move.
 - Every Wheat phone page ends in a "Next · <page>" row (`M_NEXT`: Retailers → Territories → Map → Retailers).
 
 ## IoT device monitoring (project `iot`, added 2026-10-15)
