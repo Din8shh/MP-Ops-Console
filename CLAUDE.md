@@ -1247,7 +1247,13 @@ gate is what sets it. **Wheat Spray Operations — North** is Haryana + Punjab, 
   · **Month by month** card (`wsimMonthHTML`, `#wsimMon`, redrawn with the sliders by `wsimLive`): Oct → the end date's month,
     each season's acres, machines that ran in the month (`mRan`, distinct), acres each running machine a day, acres per
     machine (÷ the page's denominator, so months add up to the season figures) and the difference. This season's days after
-    the data day carry the simulated acres, in blue. Desktop grid (min-width 930, fits at 1280); phone a card per month.
+    the data day carry the simulated acres, in blue. Each simulated month carries "need N ✓/✗" (the gap spread evenly over the
+    days left), the Season row "target N ✓/✗".
+  · **One-screen layout (Dinesh 2026-12-01: "simulator and table on a single screen, December target")**: controls → four
+    compact tiles (**December target** first — the gap in acres, a day, per machine and last season's same days; it reads
+    "Target to <date>" when the days left span months) → the simulator (`.wsimGrid`, left) beside the month table (right),
+    collapsing to one column below 1240px → the chart in its own card (`wsimChartHTML`, `#wsimChart`) → by project → notes.
+    `wsimLive` redraws `#wsimOut`, `#wsimMon` and `#wsimChart`. Checked at 1280 × 900: sliders, verdict and table all visible.
 - **Deployed / All machines + Didn't run breakup (Dinesh 2026-11-12, Wheat ADMIN only — team logins unchanged).**
   · **Deployed = `handover_status` "Done" (old "Yes"), the sheet's own word for UPL AND SWAL** (`m.depA`, set in `wretBuild`);
     the team logins' SWAL step-behind reading (`wStageOf`) does not apply here. Bayer has no status, so every Bayer machine counts.
