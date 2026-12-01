@@ -1254,6 +1254,12 @@ gate is what sets it. **Wheat Spray Operations — North** is Haryana + Punjab, 
     "Target to <date>" when the days left span months) → the simulator (`.wsimGrid`, left) beside the month table (right),
     collapsing to one column below 1240px → the chart in its own card (`wsimChartHTML`, `#wsimChart`) → by project → notes.
     `wsimLive` redraws `#wsimOut`, `#wsimMon` and `#wsimChart`. Checked at 1280 × 900: sliders, verdict and table all visible.
+  · **IoT acres · Booking acres** (`state.wsimAc`, Dinesh 2026-12-01), the first control; default IoT. Booking = this season's
+    `Rabi_achieved_acres` as the sheet has it (`m.rdays`, kept apart from `m.days` because SWAL / team logins put IoT there),
+    last season's `acres_reported` (`rep`, with its own `repRan` / `repRanTo` / `repMRan` / `repRanEver` in `wheat-ly.js`).
+    "Ran" follows the measure. Last season on booking: 2,10,731 ac ÷ 619 = 340; PI reported only 356 ac, so the note says to
+    leave PI out on booking acres. `wheat-ly.js` is imported as `?v=3` — **bump it whenever the file's shape changes**, or
+    browsers keep the old module (that is what blanked last season's "Machines ran" after #10).
 - **Deployed / All machines + Didn't run breakup (Dinesh 2026-11-12, Wheat ADMIN only — team logins unchanged).**
   · **Deployed = `handover_status` "Done" (old "Yes"), the sheet's own word for UPL AND SWAL** (`m.depA`, set in `wretBuild`);
     the team logins' SWAL step-behind reading (`wStageOf`) does not apply here. Bayer has no status, so every Bayer machine counts.
