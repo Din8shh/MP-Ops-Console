@@ -1254,6 +1254,10 @@ gate is what sets it. **Wheat Spray Operations — North** is Haryana + Punjab, 
     "Target to <date>" when the days left span months) → the simulator (`.wsimGrid`, left) beside the month table (right),
     collapsing to one column below 1240px → the chart in its own card (`wsimChartHTML`, `#wsimChart`) → by project → notes.
     `wsimLive` redraws `#wsimOut`, `#wsimMon` and `#wsimChart`. Checked at 1280 × 900: sliders, verdict and table all visible.
+  · **The month table is laid out by MEASURE (Dinesh 2026-12-01, "readability")**: columns = months + Season, four bands
+    (Acres per machine — the key one, with the ▲/▼ difference chip · Acres, with the need / target chip · Machines ran ·
+    Acres each a day). Each cell: this season large, "LY …" under it. Simulated columns are tinted, Season grey. On the
+    phone acres of a lakh or more read "2.28 L" (`acM`) so five columns fit 375px.
   · **IoT acres · Booking acres** (`state.wsimAc`, Dinesh 2026-12-01), the first control; default IoT. Booking = this season's
     `Rabi_achieved_acres` as the sheet has it (`m.rdays`, kept apart from `m.days` because SWAL / team logins put IoT there),
     last season's `acres_reported` (`rep`, with its own `repRan` / `repRanTo` / `repMRan` / `repRanEver` in `wheat-ly.js`).
