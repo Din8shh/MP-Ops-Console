@@ -1218,6 +1218,27 @@ gate is what sets it. **Wheat Spray Operations — North** is Haryana + Punjab, 
     sheet** (UPL + SWAL, Bayer out) in that state — the Territory page's count (357 on 11 Nov). No rabi-only machine count exists for
     last year anywhere, which is why it is a constant; a new season needs its own `WSN_MCN` entry or the tile says it has none.
     Live 11 Nov, 15 Oct – 10 Nov, HR + PB: 92.4 ac (32,981 ÷ 357) vs 122 ac (77,472 ÷ 634).
+- **Page 10, Season simulator** (`wsim`, `#/simulator`, rail "Simulator", after Cumulative; `wsimModel` / `wsimBodyHTML` /
+  `wsimOutHTML` / `wsimChartSVG`, Dinesh 2026-12-01). Wheat admin only. "How does this rabi season reach last season's average?"
+  · **Last season is a STATIC file, `wheat-ly.js`** (`export const LY`, loaded by `loadWly` with a dynamic import, precached by
+    `sw.js`), built from `last_year_rabi_data.xlsx` tab "Raw data" by `tools/wheat-ly-build.py`: 619 machines × 78 days
+    (15 Oct – 31 Dec 2025), daily IoT acres / reported acres / machines ran per **project (Open = UPL + SWAL, Bayer, PI) × state**
+    (`ops_state`; the Rajasthan-registered machines worked in Punjab). 302,966 IoT ac. No Google Sheet: the season is closed.
+    The workbook's other tabs: Sheet4 = the Oct/Nov summary (619 vs 424 machines, 402 vs 255 ac each to 30 Nov) — reproduced;
+    "raw data 26" = this season to 30 Nov (not read: the page reads the live Main sheet); Sheet3 = a different Dec feed
+    (64 machines not on Raw data), not read.
+  · **Target = last season's FULL-season IoT acres ÷ its machines on the sheet** (ran or not, as Sheet4 counts), × this
+    season's machines. This season = live Main sheet + Bayer sheet, IoT acres (`sdays[d][4]`), every machine whatever its
+    handover status (the Deployed control does NOT apply), to min(calendar yesterday, last data day).
+  · Simulator: machines running a day × acres each × days left (data day + 1 → the picked last day, default 31 Dec) added to
+    the season so far. Defaults / "The last 7 days" = the scope's last 7 days; "Last season, the same dates ahead" = last
+    season's share of its fleet running and acres each over the dates still ahead, scaled to this fleet. Sliders redraw only
+    `#wsimOut` on `input` (`wsimLive`, no render, so a drag is not broken) and render on `change`.
+  · Scope: All projects / UPL + SWAL (vs Open) / Bayer × HR + PB / Haryana / Punjab. PI has no machines this season; under All it
+    is counted by default (Sheet4's "All", 489 ac) and can be left out (464). The by-project-and-state table runs each segment at
+    its own last-7-days pace. Bayer's sheet is read from 1 Nov, so its October acres (587 in the Excel) are not in "so far".
+  · Checked 1 Dec against the Excel (mocked sheets, no Google access from the build box): 1,07,183 ac ÷ 423 machines = 253 to
+    30 Nov (Excel 1,08,118 incl. Bayer October and 40 duplicated machine-days); last season 489 / 402 by 30 Nov. 1280 and 375 px.
 - **Deployed / All machines + Didn't run breakup (Dinesh 2026-11-12, Wheat ADMIN only — team logins unchanged).**
   · **Deployed = `handover_status` "Done" (old "Yes"), the sheet's own word for UPL AND SWAL** (`m.depA`, set in `wretBuild`);
     the team logins' SWAL step-behind reading (`wStageOf`) does not apply here. Bayer has no status, so every Bayer machine counts.
