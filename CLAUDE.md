@@ -208,6 +208,10 @@ that filter), and the machine list (60 at a time, CSV; a row zooms the map to th
   colour**: PS = rounded blue square, field = green circle; machines at one spot are one pin with a count (a PS is
   always one). Small groups paint first, so counts stay on top; state labels paint over the pins with a halo.
   A picked state fits to its outline; other filters fit to the pins; a click on a state on desktop picks it.
+- **PIN 0808 sees this page and nothing else** (Dinesh 2026-12-15). It is its own project, `fleet` (`PROJECTS.fleet`,
+  `views:['imap']`, role `fleet`), so no Kharif page, machine sheet, weather or side tab loads for it, and every other
+  address bounces to `#/india-map`. `imap` is deliberately NOT in that project's `only`, so the Kharif admin keeps it.
+  A project with its own view list names its rail group after itself (`w2RailHTML`), so the rail reads "Machine map".
 - **It borrows the shared pan/zoom engine and so sets the global `W` / `H` / `_g`.** `imRestore()`, the first thing
   `render()` does, re-derives the Kharif map's `W` / `H` / `proj` from `BASE` (`setupProj`) once the reader leaves —
   without it the Kharif Map came back drawn into the India viewBox.
@@ -802,6 +806,7 @@ plaintext PIN sits in a trailing comment on each row by convention. Three shapes
 | **IoT** `iottech` × Rohit (2611) / Manish (2621) / Vishal (2631) | n/a | **the cases whose row names him** (states follow; PIN row = fallback) | Potential tamper, At risk |
 | **IoT** `iotci` — every North CI (2751) | n/a | HR + PB; each CI picks his NAME once (kept on the phone) | **only** Needs attention + Acres (the CI page) |
 | **IoT** `iotam` — every North AM (2752) | n/a | HR + PB; each AM picks his NAME once (kept on the phone) | **only** My CIs (the AM page) |
+| **India machine map** `fleet` (0808) | n/a | all | **only** the India machine map |
 | **Partner** `bayer` (3906) | n/a | n/a | **none in the console** — a handoff to `bayer/` (see Partner pages) |
 
 The Wheat rows carry `project:'wheat'`; see **Projects** below. The Kharif admin (0088) does NOT see Wheat, and
