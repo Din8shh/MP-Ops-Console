@@ -12484,8 +12484,8 @@ function imRestore(){ if(IM.touched && state.view!=='imap'){ IM.touched=false; I
 
 /* ---- Scope: the one filter, planned or everything else. */
 function imAgg(){
-  const S=state, all=IM.rows, plan=S.imPlan==='planned';
-  const mcs=all.filter(m=>m.planned===plan);
+  const S=state, all=IM.rows, mode=S.imPlan==='planned'?'planned':S.imPlan==='all'?'all':'other', plan=mode==='planned';
+  const mcs=mode==='all'?all.slice():all.filter(m=>m.planned===plan);
   const cnt=k=>mcs.filter(m=>m.status===k).length;
   const tab=(key)=>{ const G={}; mcs.forEach(m=>{ const k=m[key]||''; const g=G[k]||(G[k]={ k, st:m.st, n:0, by:{}, lat:null, lon:null }); g.n++; g.by[m.status]=(g.by[m.status]||0)+1;
       if(key==='ps'&&m.from==='ps'&&g.lat==null){ g.lat=m.lat; g.lon=m.lon; } });
@@ -12493,7 +12493,7 @@ function imAgg(){
   return { all, mcs, plan, stKeys:imStatusKeys(mcs), nPlanned:all.filter(m=>m.planned).length, nOther:all.filter(m=>!m.planned).length,
     n:mcs.length, nPs:cnt('PS'), nField:cnt('Field'), nSold:cnt('Sold'),
     nSt:new Set(mcs.map(m=>m.st).filter(Boolean)).size, nPsLoc:new Set(mcs.filter(m=>m.status==='PS').map(m=>m.ps).filter(Boolean)).size,
-    noPos:mcs.filter(m=>m.lat==null), byState:tab('st'), byPs:tab('ps'), sig:plan?'planned':'other' };
+    noPos:mcs.filter(m=>m.lat==null), byState:tab('st'), byPs:tab('ps'), sig:mode, mode };
 }
 function imGroups(A){
   const G={};
@@ -12512,10 +12512,10 @@ const imFrom = m => m.from==='ping' ? 'Last ping' : m.from==='ps' ? (m.ps?'At th
 function imCardHTML(g, mob){
   const many=g.list.length>1, onePs=g.list.every(m=>m.status==='PS'&&m.ps===g.list[0].ps)&&g.list[0].ps;
   const row=m=>`<div style="padding:${many?'9px 0':'2px 0 0'};${many?`border-top:1px solid ${W2.line2}`:''}">
-      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:${mob?14:13}px;font-weight:700">${E(m.mc)}</span>${imStatusChip(m.status,mob)}</div>
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:${mob?14:13}px;font-weight:700">${E(m.mc)}</span>${mob?imStatusChip(m.status,mob):''}</div>
       <div style="font-size:12.5px;margin-top:4px;color:${W2.ink}">${m.ps?`PS <b style="font-weight:600">${E(m.ps)}</b> · `:''}${E(imStName(m.st))}</div>
-      ${imCost(m)?`<div style="font-size:12px;margin-top:2px;color:${W2.ink2}">Cost bucket ${imCost(m)}</div>`:''}
-      ${m.from==='ping'?`<div style="font-size:11.5px;margin-top:2px;color:${W2.ink2}">Position from its last ping</div>`:''}</div>`;
+      ${mob&&imCost(m)?`<div style="font-size:12px;margin-top:2px;color:${W2.ink2}">Cost bucket ${imCost(m)}</div>`:''}
+      ${mob&&m.from==='ping'?`<div style="font-size:11.5px;margin-top:2px;color:${W2.ink2}">Position from its last ping</div>`:''}</div>`;
   return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:${many?2:6}px"><span style="font-size:13.5px;font-weight:600;flex:1">${many?`${g.list.length} machines ${onePs?'at '+E(onePs):'at this spot'}`:''}</span>
       <button data-imclose="1" aria-label="Close" style="width:${mob?44:26}px;height:${mob?44:26}px;margin:${mob?'-8px -8px 0 0':'-4px -6px 0 0'};border:none;background:none;color:${W2.ink2};cursor:pointer;display:flex;align-items:center;justify-content:center">${I.closeS}</button></div>
     <div style="${many?`max-height:${mob?200:250}px;overflow:auto`:''}">${g.list.map(row).join('')}</div>
@@ -12524,7 +12524,7 @@ function imCardHTML(g, mob){
 
 /* ---- The page. */
 function imFilterHTML(A, mob){
-  const opts=[['other','All other machines',A.nOther],['planned','Planned machines',A.nPlanned]], cur=A.plan?'planned':'other';
+  const opts=[['all','All machines',A.all.length],['other','All other machines',A.nOther],['planned','Planned machines',A.nPlanned]], cur=A.mode;
   return `<div role="group" aria-label="Machines" style="${w2segBox(mob)};${mob?'':'display:inline-flex'}">${opts.map(([k,t,n])=>`<button data-act="implan" data-k="${k}" aria-pressed="${cur===k}" style="${w2seg(cur===k,mob)};${mob?'flex:1;':''}white-space:nowrap">${t} <span style="font-variant-numeric:tabular-nums;opacity:.6">${fmt(n)}</span></button>`).join('')}</div>`;
 }
 function imTableHTML(title, sub, rows, A, mob, kind){
@@ -12580,21 +12580,21 @@ function imBodyHTML(mob){
   const kpis = mob ? B.cardBox(`<div style="display:grid;grid-template-columns:1fr 1fr">${tiles.join('')}</div>`, 'overflow:hidden;margin-bottom:12px')
     : `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">${tiles.join('')}</div>`;   // desktop: the right column's head, so the map starts high
   const controls = mob ? `<div style="margin-bottom:12px">${imFilterHTML(A,true)}</div>`
-    : B.cardBox(`<div style="padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${imFilterHTML(A,false)}<span style="flex:1"></span>${IM.at?`<span style="font-size:12.5px;color:${W2.ink2}">Sheet read at ${E(IM.at)}</span>`:''}</div>`, 'margin-bottom:16px');
+    : `<div style="margin-bottom:16px">${imFilterHTML(A,false)}</div>`;
   const legend=`<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:${W2.ink}">${A.stKeys.filter(k=>k!=='Unknown').map(k=>`<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${imMark(k,12)}${E(imSt(k).t)}</span>`).join('')}
       <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:${IM_STATUS.PS.col};color:#fff;font:700 9.5px 'IBM Plex Mono'">12</span>Machines at one spot</span></div>
-    ${A.noPos.length?`<div style="font-size:12.5px;color:${W2.ink2};margin-top:8px">${fmt(A.noPos.length)} machine${A.noPos.length===1?' has':'s have'} no location on the sheet and ${A.noPos.length===1?'is':'are'} only in the list below.</div>`:''}`;
+    ${mob&&A.noPos.length?`<div style="font-size:12.5px;color:${W2.ink2};margin-top:8px">${fmt(A.noPos.length)} machine${A.noPos.length===1?' has':'s have'} no location on the sheet and ${A.noPos.length===1?'is':'are'} only in the list below.</div>`:''}`;
   const mapHead=`<div style="display:flex;align-items:center;gap:10px;padding:${mob?'12px 14px':'13px 16px'};border-bottom:1px solid ${W2.line2}">
-      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">India${A.plan?' · planned machines':''}</div><div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">${fmt(A.n-A.noPos.length)} on the map · ${mob?'tap':'point at'} a pin for its machines</div></div>
+      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">India · ${fmt(A.n)} machines</div>${mob?`<div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">${fmt(A.n-A.noPos.length)} on the map · tap a pin for its machines</div>`:''}</div>
       ${mob?'':zoomCtrlsFor(false)}</div>`;
   const box = !ready ? `<div style="height:${mob?'320px':'560px'};display:flex;align-items:center;justify-content:center;color:${W2.ink2};font-size:13px">Loading the map…</div>`
-    : `<div id="imHost" style="position:relative;background:radial-gradient(ellipse at 50% 40%,#F2F7FC 0%,#FFFFFF 75%);${mob?`aspect-ratio:${IM.W}/${IM.H};max-height:66vh;width:100%`:'height:clamp(460px,calc(100vh - 330px),900px)'};overflow:hidden">${mob?zoomOverlayFor(true):''}</div>`;
+    : `<div id="imHost" style="position:relative;background:radial-gradient(ellipse at 50% 40%,#F2F7FC 0%,#FFFFFF 75%);${mob?`aspect-ratio:${IM.W}/${IM.H};max-height:66vh;width:100%`:'height:clamp(460px,calc(100vh - 250px),1000px)'};overflow:hidden">${mob?zoomOverlayFor(true):''}</div>`;
   const map=`<div style="${w2card(mob?18:16)};overflow:hidden;${mob?'margin-top:12px':''}">${mapHead}${box}<div style="padding:${mob?'12px 14px':'12px 16px'};border-top:1px solid ${W2.line2}">${legend}</div></div>`;
   const stT=imTableHTML('By state', `${mob?'Tap':'Click'} a state to zoom the map to it`, A.byState, A, mob, 'st');
   const psT=imTableHTML('By PS', 'Machines of each PS: in it now, or out in the field', A.byPs, A, mob, 'ps');
   const list=imListHTML(A, mob);
   if(mob) return kpis+controls+map+`<div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">${stT}${psT}</div>`+list;
-  return controls+`<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start">${map}<div style="display:flex;flex-direction:column;gap:16px">${kpis}${stT}${psT}</div></div>`+list;
+  return controls+map;
 }
 function imCSV(){
   const A=imAgg();
@@ -15823,7 +15823,7 @@ app.addEventListener('click', e=>{
     case 'wday': setState({wDay:''}); break;
     case 'wmshow': setState({wmShow:el.dataset.k}); break;
     // India machine map (page-local filters; a row in the state / PS tables toggles that filter).
-    case 'implan': setState({imPlan:el.dataset.k==='planned'?'planned':'other'}); break;
+    case 'implan': setState({imPlan:['planned','all'].includes(el.dataset.k)?el.dataset.k:'other'}); break;
     case 'imzoom': { const k=el.dataset.k||'', A=imAgg(), r=el.dataset.kind==='st'?null:A.byPs.find(x=>x.k===k);
       IM.zoom = el.dataset.kind==='st' ? { st:k, scroll:true } : r&&r.lat!=null ? { lat:r.lat, lon:r.lon, scroll:true } : null; if(IM.zoom) drawIndiaMap(); break; }
     case 'imfocus': IM.focus=el.dataset.mc; IM.sig=null; render(); break;
