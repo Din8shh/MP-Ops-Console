@@ -12356,7 +12356,9 @@ const IM_ST_OF = (() => { const o={}; for(const c in IM_ST_NAME){ o[c.toLowerCas
   Object.assign(o,{ 'orissa':'OD', 'uttaranchal':'UK', 'telengana':'TG', 'chattisgarh':'CG', 'chhatisgarh':'CG', 'pondicherry':'PY', 'ts':'TG', 'or':'OD', 'ua':'UK', 'ct':'CG', 'cg':'CG' }); return o; })();
 const imStName = c => IM_ST_NAME[c] || c || 'State not given';
 const IM_STATUS = { PS:{ t:'In PS', col:'#4263EB', bg:'#E8EDFD', ink:'#2B45B8' }, Field:{ t:'In field', col:'#12924A', bg:'#E3F4E8', ink:'#0F7A3D' },
-  Sold:{ t:'Sold', col:'#8C939B', bg:'#F1F3F5', ink:'#5B636D' }, Unknown:{ t:'Location not known', col:'#B9BEC4', bg:'#F1F3F5', ink:'#5B636D' } };
+  Sold:{ t:'Sold', col:'#8C939B', bg:'#F1F3F5', ink:'#5B636D' }, Unknown:{ t:'Location not known', col:'#B9BEC4', bg:'#F1F3F5', ink:'#5B636D' },
+  // Map pins carry ONE colour per group (Dinesh 2026-12-15): other machines blue, planned orange — no PS / field split on the map.
+  Other:{ t:'Other machines', col:'#4263EB', bg:'#E8EDFD', ink:'#2B45B8' }, Planned:{ t:'Planned machines', col:'#F5821F', bg:'#FEF0E3', ink:'#B85A0C' } };
 const IM_ORDER = ['PS','Field','Sold','Unknown'];
 const imSt = k => IM_STATUS[k] || { t:k, col:'#8C939B', bg:'#F1F3F5', ink:'#5B636D' };
 const imStatusKeys = rows => { const ks=new Set(rows.map(m=>m.status)); return IM_ORDER.filter(k=>ks.has(k)); };
@@ -12499,7 +12501,7 @@ function imGroups(A){
   const G={};
   A.mcs.filter(m=>m.lat!=null).forEach(m=>{ const k=m.lat.toFixed(4)+','+m.lon.toFixed(4); (G[k]||(G[k]={ key:k, lat:m.lat, lon:m.lon, list:[] })).list.push(m); });
   return Object.values(G).map(g=>{ const c={}; g.list.forEach(m=>c[m.status]=(c[m.status]||0)+1);
-    g.tone=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; g.list.sort((a,b)=>a.mc.localeCompare(b.mc,undefined,{numeric:true})); return g; })
+    const np=g.list.filter(m=>m.planned).length; g.tone=np*2>g.list.length?'Planned':'Other'; g.list.sort((a,b)=>a.mc.localeCompare(b.mc,undefined,{numeric:true})); return g; })
     // Small first, so a PS square and its count paint on top of the single field pins around it.
     .sort((a,b)=>a.list.length-b.list.length);
 }
@@ -12512,7 +12514,7 @@ const imFrom = m => m.from==='ping' ? 'Last ping' : m.from==='ps' ? (m.ps?'At th
 function imCardHTML(g, mob){
   const many=g.list.length>1, onePs=g.list.every(m=>m.status==='PS'&&m.ps===g.list[0].ps)&&g.list[0].ps;
   const row=m=>`<div style="padding:${many?'9px 0':'2px 0 0'};${many?`border-top:1px solid ${W2.line2}`:''}">
-      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:${mob?14:13}px;font-weight:700">${E(m.mc)}</span>${mob?imStatusChip(m.status,mob):''}</div>
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:${mob?14:13}px;font-weight:700">${E(m.mc)}</span></div>
       <div style="font-size:12.5px;margin-top:4px;color:${W2.ink}">${m.ps?`PS <b style="font-weight:600">${E(m.ps)}</b> · `:''}${E(imStName(m.st))}</div>
       ${mob&&imCost(m)?`<div style="font-size:12px;margin-top:2px;color:${W2.ink2}">Cost bucket ${imCost(m)}</div>`:''}
       ${mob&&m.from==='ping'?`<div style="font-size:11.5px;margin-top:2px;color:${W2.ink2}">Position from its last ping</div>`:''}</div>`;
@@ -12581,8 +12583,8 @@ function imBodyHTML(mob){
     : `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">${tiles.join('')}</div>`;   // desktop: the right column's head, so the map starts high
   const controls = mob ? `<div style="margin-bottom:12px">${imFilterHTML(A,true)}</div>`
     : `<div style="margin-bottom:16px">${imFilterHTML(A,false)}</div>`;
-  const legend=`<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:${W2.ink}">${A.stKeys.filter(k=>k!=='Unknown').map(k=>`<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${imMark(k,12)}${E(imSt(k).t)}</span>`).join('')}
-      <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:${IM_STATUS.PS.col};color:#fff;font:700 9.5px 'IBM Plex Mono'">12</span>Machines at one spot</span></div>
+  const legend=`<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:${W2.ink}">${(A.mode==='all'?['Other','Planned']:[A.mode==='planned'?'Planned':'Other']).map(k=>`<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${imMark(k,12)}${E(imSt(k).t)}</span>`).join('')}
+      <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:${imSt(A.mode==='planned'?'Planned':'Other').col};color:#fff;font:700 9.5px 'IBM Plex Mono'">12</span>Machines at one spot</span></div>
     ${mob&&A.noPos.length?`<div style="font-size:12.5px;color:${W2.ink2};margin-top:8px">${fmt(A.noPos.length)} machine${A.noPos.length===1?' has':'s have'} no location on the sheet and ${A.noPos.length===1?'is':'are'} only in the list below.</div>`:''}`;
   const mapHead=`<div style="display:flex;align-items:center;gap:10px;padding:${mob?'12px 14px':'13px 16px'};border-bottom:1px solid ${W2.line2}">
       <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">India · ${fmt(A.n)} machines</div>${mob?`<div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">${fmt(A.n-A.noPos.length)} on the map · tap a pin for its machines</div>`:''}</div>
@@ -12630,7 +12632,7 @@ function drawIndiaMap(){
     if(z.scroll) requestAnimationFrame(()=>host.scrollIntoView({ behavior:mxReduce()?'auto':'smooth', block:'center' })); }
   else if(IM.sig!==sig){ IM.sig=sig; IM.pinned=null; scale=1; tx=0; ty=0; }
   const pins=[];
-  groups.forEach(q=>{ const [cx,cy]=IM.proj(q.lon,q.lat), n=q.list.length, s=imSt(q.tone), ps=q.tone==='PS';
+  groups.forEach(q=>{ const [cx,cy]=IM.proj(q.lon,q.lat), n=q.list.length, s=imSt(q.tone), ps=false;
     const r=(touch?5:4.5)*k*(n>=100?2.6:n>=10?2.1:n>1?1.7:1);
     const gg=el('g',{}); gg.dataset.fix='1'; gg.dataset.cx=cx; gg.dataset.cy=cy; gg.style.cursor='pointer';
     const shape = ps ? el('rect',{x:-r,y:-r,width:2*r,height:2*r,rx:r*0.32,fill:s.col,stroke:'#fff','stroke-width':1.3*k})
