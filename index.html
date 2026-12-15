@@ -428,7 +428,7 @@ const PROJECTS = {
             mHead:sc=>`Wheat Spray · ${sc==='India'?'North':sc}`, mSub:'Wheat North · AFS' },
   // India machine map (2026-12-15): ONE page, the India machine map (`imap`), behind its own PIN (0808) for people who
   // should see where the machines are and nothing else. No machine rows, no weather, no Kharif side tabs. The page reads
-  // its own source (IMAP_SRC / demo). `imap` is NOT in `only`, so the Kharif admin keeps it too.
+  // its own source (IMAP_SRC). `imap` is NOT in `only`, so the Kharif admin keeps it too.
   fleet:  { id:'fleet', title:'India Machine Map', short:'Machine map', allLabel:'All India', fleet:true,
             gid:'', demo:[], states:null, fullDeploy:[], kharifTabs:false, home:'imap', views:['imap'],
             head:()=>'India Machine Map', sub:'Machines in PS · in the field · Farm Mechanisation Services',
@@ -761,7 +761,7 @@ async function loadData(){
   // Wheat (rebuild): its own machine-day sheet, no machine rows, no weather. Fetched for the Wheat ADMIN only — the
   // other Wheat logins see a "being rebuilt" page until their views are decided, and carry none of the data meanwhile.
   if(P.ret){ applyRows([]); if(wSees()) await loadWRet(); else { dataMode='live'; lastUpdated=nowIST(); render(); } return; }
-  if(P.fleet){ applyRows([]); dataMode=IMAP_SRC.sheetId?'live':'demo'; lastUpdated=nowIST(); render(); return; }   // India machine map login: its page loads its own rows
+  if(P.fleet){ applyRows([]); dataMode='live'; lastUpdated=nowIST(); render(); return; }   // India machine map login: its page loads its own rows
   if(P.iot){ applyRows([]); if(!roleHidesView('iotci')||!roleHidesView('iotam')||!roleHidesView('iotdry')) loadIotWheat(IOTW.loaded); await loadIoT(); return; }   // IoT team: its own workbook, no machine rows, no weather
   // The project's state list is the outer scope: a row outside it never reaches a view, whatever the tab holds.
   const scoped = rows => P.states ? rows.filter(m=>P.states.includes(m.st)) : rows;
@@ -3799,7 +3799,7 @@ function topbarHTML(v){
     : (state.view==='wterr'||state.view==='wam'||state.view==='wfo'||state.view==='wmap'||state.view==='wtop'||state.view==='wbd'||state.view==='wmc'||state.view==='w250'||state.view==='w500') ? (wt ? `${fmt(wt.allTerr)} territories · ${fmt(wt.allMc)} machines` : NAV_TITLE[state.view])
     : state.view==='wdr' ? (WDR.loaded ? `This season vs last · ${fmt(Object.values(WDR.mc).filter(o=>o.cur).length)} machines` : 'Dry run')
     : state.view==='wcum' ? 'Cumulative acres · 3 seasons'
-    : state.view==='imap' ? (IM.loaded ? `${fmt(IM.rows.length)} machines on the India map` : 'India machine map')
+    : state.view==='imap' ? (IM.loaded ? `${fmt(IM.rows.filter(m=>!m.planned).length)} machines · ${fmt(IM.rows.filter(m=>m.planned).length)} planned` : 'India machine map')
     : state.view==='wsim' ? 'This season against last season’s average'
     : state.view==='iotam' ? (amMe() ? amMe().name+' · Area Manager' : 'Area Manager · Haryana + Punjab')
     : (state.view==='iotci'||state.view==='iotcia') ? (ciMe() ? ciMe().name+' · Cluster Incharge' : 'Cluster Incharge · Haryana + Punjab')
@@ -12321,23 +12321,31 @@ function drawWheatMap(){
   if(scale!==1 && !mob) setMapLock(false);   // fitted to a territory: let the mouse pan and zoom at once
 }
 /* ===================== India machine map (view `imap`, Dinesh 2026-12-15) =====================
-   Every machine on one map of India, at where it is now, with WHERE IT STANDS: parked at a PS or out in the field.
-   Filters: status (All · In PS · In field, with counts), company, state → district, the machine's base PS, and a
-   search. Kharif admin only for now (GATED_VIEWS). Its own page: none of the console's machine filters reach it.
-   · DATA: the sheet does not exist yet, so the page runs on DEMO rows (`imDemo`, seeded, so the same every load)
-     and says so in an amber strip on its face. To go live, fill IMAP_SRC with the sheet's id + gid: columns are read
-     by header NAME (`imBuild`), the strip goes, and nothing else changes. A demo row carries no phone numbers, so no
-     Call button can ring a made-up number.
-   · STATUS is whatever the sheet's status column says, folded: "PS" (any cell holding the word PS) and "Field". Any
-     other value is shown under its own words in grey and gets its own chip, so a third status needs no code.
-   · BASE PS is the PS a machine belongs to, in it or out in the field. The PS filter therefore answers "of Indore
-     PS's machines, how many are out?", and the PS table reads based here / in PS now / out in the field.
-   · GEOMETRY is the whole country (`states/india-full/mapdata.js`, every state and UT, districts dissolved, built by
-     tools/india-full-build.py), loaded on first visit. The page borrows the shared pan/zoom engine and so sets the
-     global W / H / proj while it is open; `imRestore` (top of render) puts the Kharif map's back on the way out.
+   Every machine on one map of India, at where it is now, with WHERE IT STANDS: parked at a PS (parking space) or out
+   in the field. Kharif admin (GATED_VIEWS) and PIN 0808 (project `fleet`, this page only).
+   · SOURCE: "Bifurcation of 3090 machine based on cost 2026 - Copy - Summary Clean" (IMAP_SRC), first tab, read by
+     header NAME (`imBuild`): Machine Number · Bucket(Total cost) · Bucket (essential) · Current State · Parking Space (E)
+     · Latitude · Longitude · Lat/Long Source (H). One row per machine, all UPL.
+   · ONE FILTER (Dinesh 2026-12-15): All other machines (default) · Planned machines. Planned = the cost bucket reads
+     "Planned Machine". No company / state / district / PS / search filter.
+   · THE PS NAME comes from E where E names one, else from H ("Random state PS: Abohar" → Abohar; the word "random" is
+     never shown, by request). Names are STANDARDISED (`imPsKey` + IM_PS_ALIAS): PS / P.S / -ps / Parking / "- Telangana"
+     dropped, case and spelling folded (Kapurthla → Kapurthala, Ina Khera → Ena Kheda, Kolayat 2 → Kolayat …), each
+     group shown under its most-used spelling. Every merge in IM_PS_ALIAS was checked: the two spellings sit at the SAME
+     coordinates on the sheet (or one has none).
+   · STATUS from E: "Field" → in field; "Machine sold" / "Sold out" / bucket "Sold Machine" → sold; a PS name, or a PS
+     only in H → in PS; E blank with a last-ping position (planned machines) → in field; no position → not known.
+   · POSITION: a "Last ping" row keeps its own point; any other row goes to its PS's point (so a machine whose E names
+     a different PS from H's lands on E's PS). Two sheet faults are repaired, not shown: 82 Telangana rows carry the
+     latitude in BOTH cells (the longitude is recovered from another row at the same latitude), and a point more than
+     6° from its state's machines (Gujarat PSes with Telangana coordinates) is replaced by the PS's own point.
+     Every load logs `[MP-Ops] india machine map → {…}`.
+   · GEOMETRY is the whole country (`states/india-full/mapdata.js`, built by tools/india-full-build.py), loaded on first
+     visit. The page borrows the shared pan/zoom engine and so sets the global W / H / proj while open; `imRestore`
+     (top of render) puts the Kharif map's back on the way out.
    · Pins keep one screen size under zoom (`data-fix`, applyTransform). PS = rounded square, field = circle — the
      shape carries the status as well as the colour. Machines at one spot are one pin with a count. */
-const IMAP_SRC = { sheetId:'', gid:'' };   // the machine location sheet: blank = demo data
+const IMAP_SRC = { sheetId:'1qopDPF44JU4smfiyOH5PwS6rLk12gXmn-sdy_Zdiu9c', gid:'' };   // gid blank = the first tab
 const IM_PAGE = 60;
 const IM_ST_NAME = { AN:'Andaman and Nicobar Islands', AP:'Andhra Pradesh', AR:'Arunachal Pradesh', AS:'Assam', BR:'Bihar', CH:'Chandigarh',
   CG:'Chhattisgarh', DN:'Dadra and Nagar Haveli and Daman and Diu', DL:'Delhi', GA:'Goa', GJ:'Gujarat', HR:'Haryana', HP:'Himachal Pradesh',
@@ -12347,91 +12355,108 @@ const IM_ST_NAME = { AN:'Andaman and Nicobar Islands', AP:'Andhra Pradesh', AR:'
 const IM_ST_OF = (() => { const o={}; for(const c in IM_ST_NAME){ o[c.toLowerCase()]=c; o[IM_ST_NAME[c].toLowerCase()]=c; }
   Object.assign(o,{ 'orissa':'OD', 'uttaranchal':'UK', 'telengana':'TG', 'chattisgarh':'CG', 'chhatisgarh':'CG', 'pondicherry':'PY', 'ts':'TG', 'or':'OD', 'ua':'UK', 'ct':'CG', 'cg':'CG' }); return o; })();
 const imStName = c => IM_ST_NAME[c] || c || 'State not given';
-// Status: the word PS anywhere → PS; "field" anywhere → Field; anything else keeps its own words.
-const IM_STATUS = { PS:{ t:'In PS', col:'#4263EB', bg:'#E8EDFD', ink:'#2B45B8' }, Field:{ t:'In field', col:'#12924A', bg:'#E3F4E8', ink:'#0F7A3D' } };
-const imStatusOf = v => { const s=String(v||'').trim(); return /\bps\b/i.test(s) ? 'PS' : /field/i.test(s) ? 'Field' : (s ? titleCase(s) : 'Not given'); };
+const IM_STATUS = { PS:{ t:'In PS', col:'#4263EB', bg:'#E8EDFD', ink:'#2B45B8' }, Field:{ t:'In field', col:'#12924A', bg:'#E3F4E8', ink:'#0F7A3D' },
+  Sold:{ t:'Sold', col:'#8C939B', bg:'#F1F3F5', ink:'#5B636D' }, Unknown:{ t:'Location not known', col:'#B9BEC4', bg:'#F1F3F5', ink:'#5B636D' } };
+const IM_ORDER = ['PS','Field','Sold','Unknown'];
 const imSt = k => IM_STATUS[k] || { t:k, col:'#8C939B', bg:'#F1F3F5', ink:'#5B636D' };
-const imStatusKeys = rows => { const ks=[...new Set(rows.map(m=>m.status))]; return ks.sort((a,b)=>(a==='PS'?0:a==='Field'?1:2)-(b==='PS'?0:b==='Field'?1:2)||a.localeCompare(b)); };
-const imDate = d => { if(!d) return ''; const t=new Date(d+'T00:00:00'); return isNaN(t) ? d : t.toLocaleDateString('en-IN',{ day:'numeric', month:'short' }); };
+const imStatusKeys = rows => { const ks=new Set(rows.map(m=>m.status)); return IM_ORDER.filter(k=>ks.has(k)); };
 const imToday = () => new Date().toLocaleDateString('en-CA',{ timeZone:'Asia/Kolkata' });
-const imDays = d => { if(!d) return null; const a=new Date(d+'T00:00:00'), b=new Date(imToday()+'T00:00:00'); return isNaN(a) ? null : Math.max(0, Math.round((b-a)/864e5)); };
+// The cost bucket as the sheet has it, with ">3l+" folded into ">3L+".
+const imBucket = v => { const s=String(v||'').trim(); return /^>\s*3\s*l/i.test(s) ? '>3L+' : s; };
 
-const IM = { rows:[], loaded:false, loading:false, error:'', demo:false, at:'', log:null,
-  base:null, geoLoading:false, W:0, H:0, proj:null, sig:null, pinned:null, focus:'', touched:false };
+/* ---- PS names. `imPsKey` folds the spelling; IM_PS_ALIAS joins two spellings of ONE PS (each pair verified to share
+   coordinates on the sheet, or one side has none); IM_PS_NAME names a group whose spelling cannot be derived. */
+const imPsKey = s => String(s||'').toLowerCase().replace(/random state ps\s*:/,' ').replace(/-\s*telangana|di\.\s*amravati/g,' ')
+  .replace(/\bp\.s\b\.?|\bps\b|\bparking\b/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const IM_PS_ALIAS = { 'kapurthla':'kapurthala', 'bathida':'bathinda', 'nathea':'natheha', 'ina khera':'ena kheda', 'ina keda':'ena kheda',
+  'bamkheda':'bhamkheda', 'shegoan':'shegaon', 'sonora bk':'sonora', 'moje karjan':'karzan', 'valthoa':'zira', 'zira valtoha':'zira',
+  'kurhad gondegaon':'gondegaon', 'halwad ghanshyampur':'ghanshyampur', 'halwad ghanshyampur 2':'ghanshyampur', 'dhansura butal':'butal',
+  'ramvav rapar':'ramvav', 'kapadiyali barvada':'kapadiyali', 'venkatapuram hanumakonda':'venkatapur', 'siripuram khammam':'siripuram',
+  'kolayat 2':'kolayat', 'chincholi kale':'chincholi bk', 'dholi':'dhori' };
+const IM_PS_NAME = { 'sgnr wh':'Sri Ganganagar WH' };
+// A PS with no point of its own on the sheet that borrows a named one (the Sri Ganganagar warehouse sits at Sri Ganganagar).
+const IM_PS_AT = { 'sgnr wh':'sri ganganagar' };
+const imPsGroup = s => { const k=imPsKey(s); return IM_PS_ALIAS[k] || k; };
+// The spelling shown: the sheet's own words minus PS / P.S / Parking / "- Telangana", tidied and cased.
+const imPsShow = s => titleCase(String(s||'').replace(/random state ps\s*:/i,' ').replace(/-\s*telangana|di\.\s*amravati/ig,' ')
+  .replace(/\bp\.s\b\.?|\bps\b|\bparking\b/ig,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+/g,' ').replace(/^[\s,–-]+|[\s,–-]+$/g,'').replace(/\s+-\s+/g,' - '));
+// What column E says when it is NOT a PS name.
+const imENote = s => { const v=String(s||'').trim(); return !v ? '' : /^field$/i.test(v) ? 'field' : /sold/i.test(v) ? 'sold' : /moved|not in |compli/i.test(v) ? 'note' : 'ps'; };
 
-/* ---- Demo rows. Real district towns of the seven programme states; PS hubs one or two a state. A field machine sits
-   within ~30 km of a town; a PS machine sits AT its hub (so a hub is one pin with a count, as it will be live). */
-const IM_TOWNS = {
-  MP:[['Indore',22.72,75.86],['Bhopal',23.26,77.41],['Ujjain',23.18,75.78],['Dewas',22.97,76.05],['Harda',22.34,77.09],['Sehore',23.2,77.08],['Vidisha',23.52,77.81],['Sagar',23.84,78.74],['Jabalpur',23.18,79.95],['Narmadapuram',22.75,77.72],['Khargone',21.82,75.61],['Mandsaur',24.07,75.07],['Ratlam',23.33,75.04],['Shajapur',23.43,76.27],['Raisen',23.33,77.78],['Guna',24.65,77.31]],
-  GJ:[['Ahmedabad',23.02,72.57],['Rajkot',22.3,70.8],['Junagadh',21.52,70.46],['Amreli',21.6,71.22],['Mehsana',23.59,72.37],['Banaskantha',24.17,72.43],['Bhavnagar',21.76,72.15],['Surendranagar',22.73,71.64]],
-  MH:[['Nagpur',21.15,79.09],['Amravati',20.93,77.75],['Akola',20.7,77.0],['Yavatmal',20.39,78.12],['Jalgaon',21.0,75.56],['Aurangabad',19.88,75.34],['Nanded',19.15,77.31],['Latur',18.4,76.56],['Wardha',20.74,78.6]],
-  TG:[['Adilabad',19.66,78.53],['Nizamabad',18.67,78.09],['Karimnagar',18.44,79.13],['Warangal',17.97,79.59],['Nalgonda',17.05,79.27],['Khammam',17.25,80.15],['Sangareddy',17.62,78.09]],
-  RJ:[['Sri Ganganagar',29.9,73.88],['Hanumangarh',29.58,74.32],['Bikaner',28.02,73.31],['Kota',25.21,75.86],['Bundi',25.44,75.64],['Jhalawar',24.6,76.16],['Baran',25.1,76.51],['Chittorgarh',24.88,74.62],['Bhilwara',25.35,74.63]],
-  PB:[['Ludhiana',30.9,75.85],['Bathinda',30.21,74.95],['Sangrur',30.25,75.84],['Patiala',30.34,76.39],['Firozpur',30.92,74.61],['Amritsar',31.63,74.87],['Moga',30.82,75.17],['Mansa',29.99,75.39]],
-  HR:[['Karnal',29.69,76.99],['Kaithal',29.8,76.4],['Hisar',29.15,75.72],['Sirsa',29.53,75.03],['Jind',29.32,76.31],['Fatehabad',29.52,75.45],['Kurukshetra',29.97,76.88]] };
-const IM_HUBS = { MP:['Indore','Bhopal','Jabalpur'], GJ:['Rajkot','Ahmedabad'], MH:['Nagpur','Aurangabad'], TG:['Karimnagar'], RJ:['Kota','Sri Ganganagar'], PB:['Ludhiana','Bathinda'], HR:['Karnal','Hisar'] };
-const IM_DEMO_N = { MP:260, GJ:110, MH:120, TG:60, RJ:120, PB:110, HR:90 };
-function imDemo(){
-  let s=20261215; const rnd=()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
-  const pick=a=>a[Math.floor(rnd()*a.length)];
-  const first=['Ramesh','Suresh','Mahesh','Rajesh','Dinesh','Mukesh','Sunil','Anil','Vijay','Sanjay','Gurpreet','Harpreet','Jaswant','Kuldeep','Bhavesh','Hitesh','Nilesh','Prakash','Srinivas','Venkatesh','Ravi','Manoj','Ashok','Rakesh'];
-  const last=['Patel','Yadav','Singh','Sharma','Verma','Chauhan','Jat','Meena','Patil','Pawar','Reddy','Rao','Gill','Sandhu','Rathod','Thakur','Kushwaha','Malviya'];
-  const today=new Date(imToday()+'T00:00:00'), ago=n=>new Date(today-n*864e5).toISOString().slice(0,10);
-  const rows=[]; let no=2001;
-  for(const st of Object.keys(IM_DEMO_N)){
-    const towns=IM_TOWNS[st], hubs=IM_HUBS[st].map(h=>towns.find(t=>t[0]===h));
-    for(let i=0;i<IM_DEMO_N[st];i++){
-      const org=rnd()<0.55?'UPL':'SWAL', hub=pick(hubs), ps=hub[0]+' PS', inPs=rnd()<0.42;
-      // A field machine works near its own PS more often than not: two in three draw a town within ~2° of the hub.
-      const near=towns.filter(t=>Math.hypot(t[1]-hub[1],t[2]-hub[2])<2), town=inPs ? hub : pick(rnd()<0.67&&near.length?near:towns);
-      const lat=inPs ? hub[1]+0.012 : town[1]+(rnd()-0.5)*0.55, lon=inPs ? hub[2]+0.012 : town[2]+(rnd()-0.5)*0.55;
-      rows.push({ mc:org+'_'+(no++), org, st, dist:inPs?hub[0]:town[0], status:inPs?'PS':'Field', ps,
-        lat:Math.round(lat*1e4)/1e4, lon:Math.round(lon*1e4)/1e4,
-        op: inPs ? '' : pick(first)+' '+pick(last), opMob:'', since:ago(Math.floor(rnd()*(inPs?75:40))), ping:ago(Math.floor(rnd()*rnd()*12)) });
-    }
-  }
-  return rows;
-}
-/* ---- The live sheet, read by header NAME once IMAP_SRC is filled. One row per machine. */
+const IM = { rows:[], loaded:false, loading:false, error:'', at:'', log:null,
+  base:null, geoLoading:false, W:0, H:0, proj:null, sig:null, pinned:null, focus:'', zoom:null, touched:false };
+
+/* ---- The sheet, read by header NAME. One row per machine. */
 function imBuild(rows, log){
   const h=(rows[0]||[]).map(x=>String(x||'').trim().toLowerCase());
   const f=t=>h.findIndex(t);
-  const C={ mc:f(x=>/machine|mcn|^mc\b/.test(x)&&!/status|type|model/.test(x)), org:f(x=>/organi[sz]ation|company|\borg\b/.test(x)),
-    status:f(x=>/status/.test(x)), st:f(x=>/^state|state$|state name/.test(x)), dist:f(x=>/district|territory|location/.test(x)&&!/ps|parking|status/.test(x)),
-    ps:f(x=>/\bps\b|parking|station|base/.test(x)&&!/status/.test(x)), lat:f(x=>/^lat|latitude/.test(x)), lon:f(x=>/^lon|^lng|longitude/.test(x)),
-    op:f(x=>/operator/.test(x)&&!/mob|phone|contact|number/.test(x)), opMob:f(x=>/operator/.test(x)&&/mob|phone|contact|number/.test(x)),
-    since:f(x=>/since|status date|date/.test(x)&&!/ping/.test(x)), ping:f(x=>/ping/.test(x)) };
+  const C={ mc:f(x=>/machine|mcn/.test(x)), bucket:f(x=>/bucket/.test(x)&&/total/.test(x)), bucketE:f(x=>/bucket/.test(x)&&/essential/.test(x)),
+    st:f(x=>/state/.test(x)), ps:f(x=>/parking/.test(x)), lat:f(x=>/^lat/.test(x)&&!/source/.test(x)), lon:f(x=>/^lon|^lng/.test(x)), src:f(x=>/source/.test(x)) };
+  if(C.bucket<0) C.bucket=f(x=>/bucket/.test(x));
   log.cols=C;
-  const miss=['mc','status'].filter(k=>C[k]<0); if(miss.length) throw new Error('missing column(s) '+miss.join(', '));
+  const miss=['mc','bucket','lat','lon'].filter(k=>C[k]<0); if(miss.length) throw new Error('missing column(s) '+miss.join(', '));
   const cell=(r,i)=>i<0?'':String(r[i]==null?'':r[i]).trim();
   const num=v=>{ const n=parseFloat(String(v).replace(/,/g,'')); return isFinite(n)?n:null; };
-  const day=v=>{ v=cell(v[0],v[1]); const m=v.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[0];
-    const d=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); return d ? `${d[3]}-${d[2].padStart(2,'0')}-${d[1].padStart(2,'0')}` : ''; };
-  const seen=new Set(), out=[];
+  const inIndia=(la,lo)=>la>5&&la<38&&lo>67&&lo<98;
+  const raw=[], seen=new Set();
   for(const r of rows.slice(1)){
     const mc=cell(r,C.mc).toUpperCase(); if(!mc){ log.blank++; continue; }
     if(seen.has(mc)){ log.dup++; continue; } seen.add(mc);
-    let lat=num(cell(r,C.lat)), lon=num(cell(r,C.lon));
-    if(!(lat>5&&lat<38&&lon>67&&lon<98)){ lat=lon=null; log.noPos++; }   // India's box, or no position
-    const stRaw=cell(r,C.st), st=IM_ST_OF[stRaw.toLowerCase()]||''; if(stRaw&&!st) log.badState[stRaw]=(log.badState[stRaw]||0)+1;
-    const org0=cell(r,C.org).toUpperCase(), org=/UPL/.test(org0)?'UPL':/SWAL/.test(org0)?'SWAL':/BAYER/.test(org0)?'Bayer':(titleCase(cell(r,C.org))||'Not given');
-    const opMob=cell(r,C.opMob).replace(/\D/g,'').slice(-10);
-    out.push({ mc, org, st, dist:titleCase(cell(r,C.dist)), status:imStatusOf(cell(r,C.status)), ps:titleCase(cell(r,C.ps)),
-      lat, lon, op:titleCase(cell(r,C.op)), opMob, since:day([r,C.since]), ping:day([r,C.ping]) });
+    const stRaw=cell(r,C.st), st=IM_ST_OF[stRaw.toLowerCase()]||''; if(stRaw&&!st&&stRaw!=='0') log.badState[stRaw]=(log.badState[stRaw]||0)+1;
+    const e=cell(r,C.ps), src=cell(r,C.src), hPs=/^random state ps\s*:/i.test(src) ? src.replace(/^random state ps\s*:/i,'').trim() : '';
+    raw.push({ mc, bucket:imBucket(cell(r,C.bucket)), bucketE:imBucket(cell(r,C.bucketE)), st, e, eKind:imENote(e), hPs,
+      ping:/^last ping/i.test(src), parked:/^parking space/i.test(src), lat:num(cell(r,C.lat)), lon:num(cell(r,C.lon)) });
   }
+  // 1) Latitude typed into both cells: take the longitude another row gives at that same latitude.
+  const lonAt={}; raw.forEach(m=>{ if(inIndia(m.lat,m.lon)&&m.lat!==m.lon) lonAt[m.lat]=m.lon; });
+  raw.forEach(m=>{ if(m.lat!=null&&m.lat===m.lon){ if(lonAt[m.lat]!=null){ m.lon=lonAt[m.lat]; log.lonRepaired++; } else { m.lat=m.lon=null; log.lonLost++; } } });
+  // 2) A point far from its state's other machines is a sheet fault: dropped here, the PS's own point used below.
+  const mid={}; { const by={}; raw.forEach(m=>{ if(m.st&&inIndia(m.lat,m.lon)) (by[m.st]||(by[m.st]=[])).push(m); });
+    const med=a=>{ a=a.slice().sort((x,y)=>x-y); return a[a.length>>1]; };
+    for(const s in by) mid[s]=[med(by[s].map(m=>m.lat)), med(by[s].map(m=>m.lon))]; }
+  const ok=m=>inIndia(m.lat,m.lon) && (!m.st||!mid[m.st]||Math.hypot(m.lat-mid[m.st][0],m.lon-mid[m.st][1])<=6);
+  raw.forEach(m=>{ if(m.lat!=null&&!ok(m)){ log.farOff++; m.lat=m.lon=null; } });
+  // 3) PS groups: name (most-used spelling) and point (H's PS rows and "Parking space" rows; a group seen only on
+  //    last-ping rows takes their most common point).
+  const G={}, grp=k=>G[k]||(G[k]={ names:{}, xy:{}, ping:{} });
+  const vote=(o,k)=>{ o[k]=(o[k]||0)+1; };
+  raw.forEach(m=>{
+    m.eGrp = m.eKind==='ps' ? imPsGroup(m.e) : ''; m.hGrp = m.hPs ? imPsGroup(m.hPs) : '';
+    if(m.eGrp) vote(grp(m.eGrp).names, imPsShow(m.e));
+    if(m.hGrp) vote(grp(m.hGrp).names, imPsShow(m.hPs));
+    const xy = m.lat!=null ? m.lat+','+m.lon : '';
+    if(xy && m.hGrp && !m.ping) vote(grp(m.hGrp).xy, xy);
+    if(xy && m.eGrp && m.parked) vote(grp(m.eGrp).xy, xy);
+    if(xy && m.eGrp && m.ping) vote(grp(m.eGrp).ping, xy);
+  });
+  const top=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]||a.localeCompare(b))[0]||'';
+  for(const k in G){ const g=G[k]; g.name=IM_PS_NAME[k]||top(g.names); const p=top(g.xy)||top(g.ping); g.at=p?p.split(',').map(Number):null; }
+  for(const k in IM_PS_AT){ if(G[k]&&!G[k].at&&G[IM_PS_AT[k]]) G[k].at=G[IM_PS_AT[k]].at; }
+  log.psGroups=Object.keys(G).length; log.psNoPoint=Object.keys(G).filter(k=>!G[k].at).map(k=>G[k].name);
+  log.psNoPointMcs=raw.filter(m=>{ const k=m.eGrp||m.hGrp; return k&&!G[k].at&&!/planned/i.test(m.bucket); }).length;   // these PSes keep each machine's own point
+  // 4) Status, PS and position.
+  const out=raw.map(m=>{
+    const planned=/planned/i.test(m.bucket), grpK=m.eGrp||m.hGrp, g=grpK?G[grpK]:null;
+    let lat=null, lon=null, from='';
+    if(m.ping && m.lat!=null){ lat=m.lat; lon=m.lon; from='ping'; }
+    else if(g&&g.at){ [lat,lon]=g.at; from='ps'; }
+    else if(m.lat!=null){ lat=m.lat; lon=m.lon; from=m.ping?'ping':'ps'; }
+    const status = (/sold/i.test(m.bucket)||m.eKind==='sold') ? 'Sold' : m.eKind==='field' ? 'Field' : grpK ? 'PS' : lat!=null ? 'Field' : 'Unknown';
+    if(m.eGrp&&m.hGrp&&m.eGrp!==m.hGrp) log.eOverH++;
+    return { mc:m.mc, planned, bucket:m.bucket, bucketE:m.bucketE, st:m.st, status, ps:g?g.name:'', lat, lon, from };
+  });
+  log.planned=out.filter(m=>m.planned).length; log.others=out.length-log.planned; log.noPos=out.filter(m=>m.lat==null).length;
+  log.status={}; out.forEach(m=>{ if(!m.planned) log.status[m.status]=(log.status[m.status]||0)+1; });
   return out;
 }
 async function loadIm(){
   if(IM.loading||IM.loaded) return; IM.loading=true; IM.error='';
   try{
-    if(!IMAP_SRC.sheetId){ IM.rows=imDemo(); IM.demo=true; IM.log={ demo:true, rows:IM.rows.length }; }
-    else{
-      const url=`https://docs.google.com/spreadsheets/d/${IMAP_SRC.sheetId}/export?format=csv&gid=${IMAP_SRC.gid||0}&t=${Date.now()}`;
-      const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status);
-      const log={ blank:0, dup:0, noPos:0, badState:{} };
-      IM.rows=imBuild(parseCSV(await r.text()), log); IM.demo=false; log.rows=IM.rows.length; IM.log=log;
-    }
-    IM.loaded=true; IM.at=new Date().toLocaleTimeString('en-IN',{ hour:'numeric', minute:'2-digit' });
+    const url=`https://docs.google.com/spreadsheets/d/${IMAP_SRC.sheetId}/export?format=csv${IMAP_SRC.gid!==''?'&gid='+IMAP_SRC.gid:''}&t=${Date.now()}`;
+    const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status);
+    const log={ blank:0, dup:0, badState:{}, lonRepaired:0, lonLost:0, farOff:0, eOverH:0 };
+    IM.rows=imBuild(parseCSV(await r.text()), log); log.rows=IM.rows.length; IM.log=log;
+    IM.loaded=true; IM.at=new Date().toLocaleTimeString('en-IN',{ hour:'numeric', minute:'2-digit', timeZone:'Asia/Kolkata' });
     console.info('[MP-Ops] india machine map →', IM.log);
   }catch(e){ IM.error=String(e&&e.message||e); console.error('india machine map:', e); }
   IM.loading=false; render();
@@ -12457,32 +12482,18 @@ function imGeo(){
 // The Kharif maps share W / H / proj with this page; leaving it re-derives theirs from the active geometry.
 function imRestore(){ if(IM.touched && state.view!=='imap'){ IM.touched=false; IM.sig=null; IM.pinned=null; if(typeof BASE!=='undefined' && BASE) setupProj(); scale=1; tx=0; ty=0; } }
 
-/* ---- Scope. Every filter but STATUS builds `scope`; the status chips count over it, so each chip says how many it
-   would show. The state and PS tables also read `scope`, since they print both statuses side by side. */
+/* ---- Scope: the one filter, planned or everything else. */
 function imAgg(){
-  const S=state, all=IM.rows, q=String(S.imQ||'').trim().toLowerCase();
-  const byOrg=all.filter(m=>!S.imOrg||m.org===S.imOrg);
-  const stOk=S.imSt&&byOrg.some(m=>m.st===S.imSt) ? S.imSt : '';
-  const bySt=byOrg.filter(m=>!stOk||m.st===stOk);
-  const distOk=stOk&&S.imDist&&bySt.some(m=>m.dist===S.imDist) ? S.imDist : '';
-  const byDist=bySt.filter(m=>!distOk||m.dist===distOk);
-  const psOk=S.imPs&&byDist.some(m=>m.ps===S.imPs) ? S.imPs : '';
-  const byPs=byDist.filter(m=>!psOk||m.ps===psOk);
-  const scope=q ? byPs.filter(m=>[m.mc,m.mc.replace(/\D/g,''),m.op,m.opMob,m.dist,m.ps,imStName(m.st)].some(x=>x&&String(x).toLowerCase().includes(q))) : byPs;
-  const stKeys=imStatusKeys(all), status=S.imStatus&&stKeys.includes(S.imStatus) ? S.imStatus : '';
-  const mcs=status ? scope.filter(m=>m.status===status) : scope;
+  const S=state, all=IM.rows, plan=S.imPlan==='planned';
+  const mcs=all.filter(m=>m.planned===plan);
   const cnt=k=>mcs.filter(m=>m.status===k).length;
-  const states=[...new Set(byOrg.map(m=>m.st).filter(Boolean))].sort((a,b)=>imStName(a).localeCompare(imStName(b)));
-  const dists=stOk ? [...new Set(bySt.map(m=>m.dist).filter(Boolean))].sort() : [];
-  const psList=[...new Set(byDist.map(m=>m.ps).filter(Boolean))].map(p=>({ p, st:(byDist.find(m=>m.ps===p)||{}).st })).sort((a,b)=>a.p.localeCompare(b.p));
-  const tab=(key)=>{ const G={}; scope.forEach(m=>{ const k=m[key]||''; const g=G[k]||(G[k]={ k, st:m.st, n:0, by:{} }); g.n++; g.by[m.status]=(g.by[m.status]||0)+1; });
-    return Object.values(G).sort((a,b)=>b.n-a.n||String(a.k).localeCompare(String(b.k))); };
-  const nF=[S.imOrg,stOk,distOk,psOk,q,status].filter(Boolean).length;
-  return { all, scope, mcs, status, stKeys, st:stOk, dist:distOk, ps:psOk, q, states, dists, psList, nF, narrowed:nF>0,
-    n:mcs.length, nPs:cnt('PS'), nField:cnt('Field'), nOther:mcs.filter(m=>m.status!=='PS'&&m.status!=='Field').length,
+  const tab=(key)=>{ const G={}; mcs.forEach(m=>{ const k=m[key]||''; const g=G[k]||(G[k]={ k, st:m.st, n:0, by:{}, lat:null, lon:null }); g.n++; g.by[m.status]=(g.by[m.status]||0)+1;
+      if(key==='ps'&&m.from==='ps'&&g.lat==null){ g.lat=m.lat; g.lon=m.lon; } });
+    return Object.values(G).sort((a,b)=>(a.k?0:1)-(b.k?0:1)||b.n-a.n||String(a.k).localeCompare(String(b.k))); };
+  return { all, mcs, plan, stKeys:imStatusKeys(mcs), nPlanned:all.filter(m=>m.planned).length, nOther:all.filter(m=>!m.planned).length,
+    n:mcs.length, nPs:cnt('PS'), nField:cnt('Field'), nSold:cnt('Sold'),
     nSt:new Set(mcs.map(m=>m.st).filter(Boolean)).size, nPsLoc:new Set(mcs.filter(m=>m.status==='PS').map(m=>m.ps).filter(Boolean)).size,
-    noPos:mcs.filter(m=>m.lat==null), byState:tab('st'), byPs:tab('ps'),
-    sig:[S.imOrg,stOk,distOk,psOk,q,status].join('|') };
+    noPos:mcs.filter(m=>m.lat==null), byState:tab('st'), byPs:tab('ps'), sig:plan?'planned':'other' };
 }
 function imGroups(A){
   const G={};
@@ -12495,17 +12506,16 @@ function imGroups(A){
 const imStatusChip = (k, mob) => { const s=imSt(k); return `<span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;padding:2px 8px;border-radius:6px;font-size:${mob?12:11.5}px;font-weight:600;background:${s.bg};color:${s.ink}">${imMark(k,9)}${E(s.t)}</span>`; };
 // The status mark in HTML: PS a rounded square, field a circle (the pins' shapes).
 const imMark = (k, sz=11) => `<span aria-hidden="true" style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:${k==='PS'?Math.round(sz*0.3)+'px':'50%'};background:${imSt(k).col};flex-shrink:0"></span>`;
-const imSinceTxt = m => { const n=imDays(m.since); return m.since ? `${m.status==='PS'?'In PS':m.status==='Field'?'In the field':E(imSt(m.status).t)} since ${imDate(m.since)}${n!=null?` · ${n} day${n===1?'':'s'}`:''}` : ''; };
+const imCost = m => m.planned ? '' : m.bucket===m.bucketE||!m.bucketE ? E(m.bucket) : `${E(m.bucket)} total · ${E(m.bucketE)} essential`;
+const imFrom = m => m.from==='ping' ? 'Last ping' : m.from==='ps' ? (m.ps?'At the PS':'Sheet') : '—';
 
 function imCardHTML(g, mob){
   const many=g.list.length>1, onePs=g.list.every(m=>m.status==='PS'&&m.ps===g.list[0].ps)&&g.list[0].ps;
-  const B=wpBits(mob);
   const row=m=>`<div style="padding:${many?'9px 0':'2px 0 0'};${many?`border-top:1px solid ${W2.line2}`:''}">
-      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:${mob?14:13}px;font-weight:700">${E(m.mc)}</span>${B.orgChip(m.org)}${imStatusChip(m.status,mob)}</div>
-      <div style="font-size:12.5px;margin-top:4px;color:${W2.ink}">${E(m.dist||'District not given')}, ${E(imStName(m.st))}${m.ps?` · base <b style="font-weight:600">${E(m.ps)}</b>`:''}</div>
-      ${m.since?`<div style="font-size:12px;margin-top:2px;color:${W2.ink2}">${imSinceTxt(m)}</div>`:''}
-      ${m.op||m.opMob?`<div style="font-size:12px;margin-top:2px;color:${W2.ink2}">Operator <b style="color:${W2.ink};font-weight:600">${E(m.op||'name not given')}</b>${realTel(m.opMob)?` · <a href="tel:${m.opMob}" style="color:${W2.ink};font-family:'IBM Plex Mono'">${E(m.opMob)}</a>`:''}</div>`:''}
-      ${m.ping?`<div style="font-size:11.5px;margin-top:2px;color:${W2.ink3}">Last ping ${imDate(m.ping)}</div>`:''}</div>`;
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:${mob?14:13}px;font-weight:700">${E(m.mc)}</span>${imStatusChip(m.status,mob)}</div>
+      <div style="font-size:12.5px;margin-top:4px;color:${W2.ink}">${m.ps?`PS <b style="font-weight:600">${E(m.ps)}</b> · `:''}${E(imStName(m.st))}</div>
+      ${imCost(m)?`<div style="font-size:12px;margin-top:2px;color:${W2.ink2}">Cost bucket ${imCost(m)}</div>`:''}
+      ${m.from==='ping'?`<div style="font-size:11.5px;margin-top:2px;color:${W2.ink2}">Position from its last ping</div>`:''}</div>`;
   return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:${many?2:6}px"><span style="font-size:13.5px;font-weight:600;flex:1">${many?`${g.list.length} machines ${onePs?'at '+E(onePs):'at this spot'}`:''}</span>
       <button data-imclose="1" aria-label="Close" style="width:${mob?44:26}px;height:${mob?44:26}px;margin:${mob?'-8px -8px 0 0':'-4px -6px 0 0'};border:none;background:none;color:${W2.ink2};cursor:pointer;display:flex;align-items:center;justify-content:center">${I.closeS}</button></div>
     <div style="${many?`max-height:${mob?200:250}px;overflow:auto`:''}">${g.list.map(row).join('')}</div>
@@ -12513,109 +12523,85 @@ function imCardHTML(g, mob){
 }
 
 /* ---- The page. */
-function imControlsHTML(A, mob){
-  const S=state, B=wpBits(mob);
-  const sel=(id,label,opts,cur,dis)=>`<label style="display:flex;flex-direction:column;gap:5px;min-width:0;${mob?'':'width:190px'}"><span style="font-size:12px;font-weight:500;color:${W2.ink2}">${label}</span><span style="position:relative">
-      <select id="${id}" aria-label="${label}"${dis?' disabled':''} style="${w2sel(mob)};width:100%;${dis?'opacity:.55;cursor:not-allowed':''}">${opts.map(([v,t])=>`<option value="${E(v)}"${v===cur?' selected':''}>${E(t)}</option>`).join('')}</select>${I.caret}</span></label>`;
-  const orgs=[...new Set(A.all.map(m=>m.org))].sort((a,b)=>(a==='UPL'?0:a==='SWAL'?1:2)-(b==='UPL'?0:b==='SWAL'?1:2)||a.localeCompare(b));
-  const orgSeg=`<div style="display:flex;flex-direction:column;gap:5px;min-width:0"><span style="font-size:12px;font-weight:500;color:${W2.ink2}">Company</span>
-      <div role="group" aria-label="Company" style="${w2segBox(mob)}">${[['','All'],...orgs.map(o=>[o,o])].map(([v,t])=>`<button data-act="imorg" data-k="${E(v)}" aria-pressed="${(S.imOrg||'')===v}" style="${w2seg((S.imOrg||'')===v,mob)}">${E(t)}</button>`).join('')}</div></div>`;
-  return orgSeg
-    + sel('imStSel','State',[['','All India'],...A.states.map(c=>[c,imStName(c)])],A.st)
-    + sel('imDistSel','District',[['',A.st?'All districts':'District'],...A.dists.map(d=>[d,d])],A.dist,!A.st)
-    + sel('imPsSel','Base PS',[['','All PS'],...A.psList.map(x=>[x.p, A.st?x.p:`${x.p} · ${x.st}`])],A.ps);
-}
-function imChipsHTML(A, mob){
-  const S=state, chips=[['','All machines'],...A.stKeys.map(k=>[k,imSt(k).t])];
-  return `<div role="group" aria-label="Show" style="display:flex;gap:6px;${mob?'overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px':'flex-wrap:wrap'}">${chips.map(([k,t])=>{
-    const on=A.status===k, n=k?A.scope.filter(m=>m.status===k).length:A.scope.length;
-    return `<button data-act="imstatus" data-k="${E(k)}" aria-pressed="${on}" style="flex-shrink:0;display:inline-flex;align-items:center;gap:7px;min-height:${mob?44:34}px;padding:0 13px;border-radius:999px;border:1px solid ${on?W2.ink:W2.line};background:${on?W2.ink:'#fff'};color:${on?'#fff':W2.ink};font:${on?600:500} 13.5px ${W2.font};cursor:pointer;white-space:nowrap">${k?imMark(k,10):''}${E(t)} <span style="font-variant-numeric:tabular-nums;opacity:${on?.85:.6}">${fmt(n)}</span></button>`; }).join('')}</div>`;
+function imFilterHTML(A, mob){
+  const opts=[['other','All other machines',A.nOther],['planned','Planned machines',A.nPlanned]], cur=A.plan?'planned':'other';
+  return `<div role="group" aria-label="Machines" style="${w2segBox(mob)};${mob?'':'display:inline-flex'}">${opts.map(([k,t,n])=>`<button data-act="implan" data-k="${k}" aria-pressed="${cur===k}" style="${w2seg(cur===k,mob)};${mob?'flex:1;':''}white-space:nowrap">${t} <span style="font-variant-numeric:tabular-nums;opacity:.6">${fmt(n)}</span></button>`).join('')}</div>`;
 }
 function imTableHTML(title, sub, rows, A, mob, kind){
-  const keys=A.stKeys.length?A.stKeys:['PS','Field'], name=r=>kind==='st'?imStName(r.k):(r.k||'No PS given');
-  const cur=kind==='st'?A.st:A.ps, act=kind==='st'?'imst':'imps';
-  const stack=r=>`<span style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:${W2.line2};gap:2px">${keys.map(k=>r.by[k]?`<span style="flex:${r.by[k]};background:${imSt(k).col}"></span>`:'').join('')}</span>`;
-  const shown=rows.slice(0, mob&&!state.imAllT?.[kind] ? 8 : 999);
-  const line=r=>{ const on=cur===r.k;
-    return `<button data-act="${act}" data-k="${E(r.k)}" aria-pressed="${on}" title="${on?'Show every '+(kind==='st'?'state':'PS'):'Show only '+E(name(r))}" style="display:grid;grid-template-columns:minmax(0,1.6fr) 52px ${keys.map(()=> '52px').join(' ')};gap:8px;align-items:center;width:100%;padding:${mob?'11px 14px':'9px 16px'};border:0;border-top:1px solid ${W2.line2};background:${on?'#F1F5FB':'#fff'};font:inherit;color:${W2.ink};text-align:left;cursor:pointer;min-height:${mob?48:0}px">
-      <span style="min-width:0"><span style="display:block;font-size:13.5px;font-weight:${on?600:500};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(name(r))}${kind==='ps'&&!A.st&&r.st?` <span style="color:${W2.ink3};font-weight:400">· ${E(r.st)}</span>`:''}</span><span style="display:block;margin-top:5px">${stack(r)}</span></span>
+  const keys=['PS','Field'], name=r=>kind==='st'?imStName(r.k):(r.k||'No PS named');
+  const stack=r=>`<span style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:${W2.line2};gap:2px">${A.stKeys.map(k=>r.by[k]?`<span style="flex:${r.by[k]};background:${imSt(k).col}"></span>`:'').join('')}</span>`;
+  const shown=rows.slice(0, !state.imAllT?.[kind] ? (mob?8:12) : 9999);
+  const zoomable=r=>kind==='st' ? !!r.k : r.lat!=null;
+  const line=r=>{ const z=zoomable(r), tag=z?'button':'div';
+    return `<${tag}${z?` data-act="imzoom" data-kind="${kind}" data-k="${E(r.k)}" title="Show ${E(name(r))} on the map"`:''} style="display:grid;grid-template-columns:minmax(0,1.6fr) 52px 52px 52px;gap:8px;align-items:center;width:100%;padding:${mob?'11px 14px':'9px 16px'};border:0;border-top:1px solid ${W2.line2};background:#fff;font:inherit;color:${W2.ink};text-align:left;${z?'cursor:pointer;':''}min-height:${mob?48:0}px;box-sizing:border-box">
+      <span style="min-width:0"><span style="display:block;font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(name(r))}${kind==='ps'&&r.st?` <span style="color:${W2.ink3};font-weight:400">· ${E(r.st)}</span>`:''}</span><span style="display:block;margin-top:5px">${stack(r)}</span></span>
       <span style="text-align:right;${w2num(14,600)}">${fmt(r.n)}</span>
-      ${keys.map(k=>`<span style="text-align:right;${w2num(13.5,500,r.by[k]?imSt(k).ink:W2.ink3)}">${fmt(r.by[k]||0)}</span>`).join('')}</button>`; };
-  const more=mob&&rows.length>8&&!state.imAllT?.[kind] ? `<button data-act="imallt" data-k="${kind}" style="width:100%;min-height:46px;border:0;border-top:1px solid ${W2.line2};background:#fff;font:500 14px ${W2.font};color:${W2.ink};cursor:pointer">Show all ${fmt(rows.length)}</button>` : '';
+      ${keys.map(k=>`<span style="text-align:right;${w2num(13.5,500,r.by[k]?imSt(k).ink:W2.ink3)}">${fmt(r.by[k]||0)}</span>`).join('')}</${tag}>`; };
+  const more=rows.length>shown.length ? `<button data-act="imallt" data-k="${kind}" style="width:100%;min-height:${mob?46:38}px;border:0;border-top:1px solid ${W2.line2};background:#fff;font:500 14px ${W2.font};color:${W2.ink};cursor:pointer">Show all ${fmt(rows.length)}</button>` : '';
   return `<div style="${w2card(mob?18:16)};overflow:hidden">
     <div style="padding:${mob?'14px 14px 10px':'14px 16px 10px'}"><div style="font-size:15px;font-weight:600">${title}</div><div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">${sub}</div></div>
-    <div style="display:grid;grid-template-columns:minmax(0,1.6fr) 52px ${keys.map(()=>'52px').join(' ')};gap:8px;padding:${mob?'0 14px 8px':'0 16px 8px'};font-size:11.5px;font-weight:600;color:${W2.ink2}">
-      <span>${kind==='st'?'State':'Base PS'}</span><span style="text-align:right">${kind==='ps'?'Based':'All'}</span>${keys.map(k=>`<span style="text-align:right">${E(k==='Field'?'Field':k==='PS'?'In PS':imSt(k).t)}</span>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.6fr) 52px 52px 52px;gap:8px;padding:${mob?'0 14px 8px':'0 16px 8px'};font-size:11.5px;font-weight:600;color:${W2.ink2}">
+      <span>${kind==='st'?'State':'PS'}</span><span style="text-align:right">All</span><span style="text-align:right">In PS</span><span style="text-align:right">Field</span></div>
     ${rows.length?shown.map(line).join(''):`<div style="padding:18px 16px;border-top:1px solid ${W2.line2};color:${W2.ink2};font-size:13px">Nothing in view.</div>`}${more}</div>`;
 }
+const IM_LIST_COLS = '120px 150px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr) 100px';
 function imListHTML(A, mob){
   const lim=state.imLimit||IM_PAGE;
-  const L=A.mcs.slice().sort((a,b)=>imStName(a.st).localeCompare(imStName(b.st))||(a.status==='PS'?0:1)-(b.status==='PS'?0:1)||a.mc.localeCompare(b.mc,undefined,{numeric:true}));
+  const L=A.mcs.slice().sort((a,b)=>imStName(a.st).localeCompare(imStName(b.st))||IM_ORDER.indexOf(a.status)-IM_ORDER.indexOf(b.status)||String(a.ps).localeCompare(String(b.ps))||a.mc.localeCompare(b.mc,undefined,{numeric:true}));
   const take=L.slice(0,lim), B=wpBits(mob);
-  const rowD=m=>`<button data-act="imfocus" data-mc="${E(m.mc)}" style="display:grid;grid-template-columns:120px 70px 110px minmax(0,1fr) minmax(0,1fr) 150px minmax(0,1fr) 80px;gap:10px;align-items:center;width:100%;padding:9px 16px;border:0;border-top:1px solid ${W2.line2};background:#fff;font:inherit;font-size:13px;color:${W2.ink};text-align:left;cursor:pointer">
-      <span style="font-family:'IBM Plex Mono';font-weight:600">${E(m.mc)}</span><span>${B.orgChip(m.org)}</span><span>${imStatusChip(m.status)}</span>
-      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(m.dist||'—')}, ${E(m.st||'—')}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(m.ps||'—')}</span>
-      <span style="color:${W2.ink2}">${m.since?`${imDate(m.since)} · ${imDays(m.since)} d`:'—'}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${m.op?W2.ink:W2.ink3}">${E(m.op||'—')}</span><span style="color:${W2.ink2}">${m.ping?imDate(m.ping):'—'}</span></button>`;
+  const rowD=m=>`<button data-act="imfocus" data-mc="${E(m.mc)}" style="display:grid;grid-template-columns:${IM_LIST_COLS};gap:10px;align-items:center;width:100%;padding:9px 16px;border:0;border-top:1px solid ${W2.line2};background:#fff;font:inherit;font-size:13px;color:${W2.ink};text-align:left;cursor:${m.lat!=null?'pointer':'default'}">
+      <span style="font-family:'IBM Plex Mono';font-weight:600">${E(m.mc)}</span><span>${imStatusChip(m.status)}</span>
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(m.ps||'—')}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(imStName(m.st))}</span>
+      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${W2.ink2}">${imCost(m)||'—'}</span><span style="color:${W2.ink2}">${imFrom(m)}</span></button>`;
   const rowM=m=>`<button data-act="imfocus" data-mc="${E(m.mc)}" style="display:flex;flex-direction:column;gap:4px;width:100%;padding:12px 14px;border:0;border-top:1px solid ${W2.line2};background:#fff;font:inherit;color:${W2.ink};text-align:left;cursor:pointer">
-      <span style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:14px;font-weight:600">${E(m.mc)}</span>${B.orgChip(m.org)}${imStatusChip(m.status,true)}</span>
-      <span style="font-size:13px;color:${W2.ink2}">${E(m.dist||'—')}, ${E(imStName(m.st))}${m.ps?` · ${E(m.ps)}`:''}</span>
-      ${m.since?`<span style="font-size:12.5px;color:${W2.ink2}">${imSinceTxt(m)}${m.op?` · ${E(m.op)}`:''}</span>`:''}</button>`;
+      <span style="display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span style="font-family:'IBM Plex Mono';font-size:14px;font-weight:600">${E(m.mc)}</span>${imStatusChip(m.status,true)}</span>
+      <span style="font-size:13px;color:${W2.ink2}">${m.ps?`${E(m.ps)} · `:''}${E(imStName(m.st))}</span>
+      ${imCost(m)?`<span style="font-size:12.5px;color:${W2.ink2}">Cost bucket ${imCost(m)}</span>`:''}</button>`;
   const head=`<div style="display:flex;align-items:center;gap:10px;padding:${mob?'14px 14px 10px':'14px 16px 10px'};flex-wrap:wrap">
-      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">Machines · ${fmt(A.n)}</div><div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">By state, PS first · ${mob?'tap':'click'} one to find it on the map</div></div>
+      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">${A.plan?'Planned machines':'Machines'} · ${fmt(A.n)}</div><div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">By state and PS · ${mob?'tap':'click'} one to find it on the map</div></div>
       ${B.csv('imcsv',`Download the ${fmt(A.n)} machines shown as CSV`)}</div>`;
-  const thead=mob?'':`<div style="display:grid;grid-template-columns:120px 70px 110px minmax(0,1fr) minmax(0,1fr) 150px minmax(0,1fr) 80px;gap:10px;padding:0 16px 8px;font-size:11.5px;font-weight:600;color:${W2.ink2}"><span>Machine</span><span>Company</span><span>Status</span><span>District, state</span><span>Base PS</span><span>Since</span><span>Operator</span><span>Last ping</span></div>`;
+  const thead=mob?'':`<div style="display:grid;grid-template-columns:${IM_LIST_COLS};gap:10px;padding:0 16px 8px;font-size:11.5px;font-weight:600;color:${W2.ink2}"><span>Machine</span><span>Status</span><span>PS</span><span>State</span><span>Cost bucket</span><span>Position</span></div>`;
   const more=take.length<L.length ? `<button data-act="immore" style="width:100%;min-height:${mob?48:40}px;border:0;border-top:1px solid ${W2.line2};background:#fff;font:500 14px ${W2.font};color:${W2.ink};cursor:pointer">Load more · showing ${fmt(take.length)} of ${fmt(L.length)}</button>` : '';
-  return `<div style="${w2card(mob?18:16)};overflow:hidden;margin-top:${mob?12:16}px">${head}${mob?'':`<div style="overflow-x:auto"><div style="min-width:900px">`}${thead}${take.map(mob?rowM:rowD).join('')||`<div style="padding:18px 16px;border-top:1px solid ${W2.line2};color:${W2.ink2};font-size:13px">No machine matches these filters.</div>`}${mob?'':'</div></div>'}${more}</div>`;
+  return `<div style="${w2card(mob?18:16)};overflow:hidden;margin-top:${mob?12:16}px">${head}${mob?'':`<div style="overflow-x:auto"><div style="min-width:780px">`}${thead}${take.map(mob?rowM:rowD).join('')||`<div style="padding:18px 16px;border-top:1px solid ${W2.line2};color:${W2.ink2};font-size:13px">No machine here.</div>`}${mob?'':'</div></div>'}${more}</div>`;
 }
 function imBodyHTML(mob){
   const B=wpBits(mob);
   if(!IM.loaded){
     if(!IM.loading && !IM.error) setTimeout(loadIm,0);
-    return B.msg(IM.error ? `⚠ Could not load the machine location sheet (${E(IM.error)}).<div style="margin-top:14px"><button data-act="imretry" style="min-height:${mob?48:38}px;padding:0 18px;border:0;border-radius:10px;background:${W2.dark};color:#fff;font:500 14px ${W2.font};cursor:pointer">Retry</button></div>` : skelHTML('Loading the machines…'), '60px 20px');
+    return B.msg(IM.error ? `⚠ Could not load the machine sheet (${E(IM.error)}).<div style="margin-top:14px"><button data-act="imretry" style="min-height:${mob?48:38}px;padding:0 18px;border:0;border-radius:10px;background:${W2.dark};color:#fff;font:500 14px ${W2.font};cursor:pointer">Retry</button></div>` : skelHTML('Loading the machines…'), '60px 20px');
   }
   const A=imAgg(), S=state, ready=imGeo();
   if(S._imSig!==A.sig){ S._imSig=A.sig; S.imLimit=IM_PAGE; }
-  const demo=IM.demo ? `<div role="note" style="display:flex;gap:10px;align-items:flex-start;padding:${mob?'12px 14px':'11px 16px'};border:1px solid #F1E2BC;background:#FDF8EA;border-radius:${mob?14:12}px;color:${W2.idleD};font-size:13.5px;line-height:1.45;margin-bottom:${mob?12:14}px"><span aria-hidden="true" style="font-size:15px">⚠</span><span><b style="font-weight:600">Demo data.</b> The machine location sheet is not connected yet, so every machine, place and count on this page is made up to show the layout.</span></div>` : '';
   const pct=n=>A.n?pctF(100*n/A.n):'—';
-  const tiles=[ B.tile('Machines', fmt(A.n), '', A.narrowed?'what the filters show':'on the map'),
-    B.tile('In PS', fmt(A.nPs), '', `${pct(A.nPs)} of them · ${fmt(A.nPsLoc)} PS location${A.nPsLoc===1?'':'s'}`),
+  const tiles=[ B.tile('Machines', fmt(A.n), '', A.plan?'planned machines':'all but the planned ones'),
+    B.tile('In PS', fmt(A.nPs), '', `${pct(A.nPs)} · at ${fmt(A.nPsLoc)} PS`),
     B.tile('In field', fmt(A.nField), '', `${pct(A.nField)} of them`),
-    B.tile('States', fmt(A.nSt), '', A.nOther?`${fmt(A.nOther)} with another status`:'with a machine in view') ];
+    B.tile('States', fmt(A.nSt), '', A.nSold?`${fmt(A.nSold)} machine${A.nSold===1?'':'s'} sold`:'with a machine') ];
   const kpis = mob ? B.cardBox(`<div style="display:grid;grid-template-columns:1fr 1fr">${tiles.join('')}</div>`, 'overflow:hidden;margin-bottom:12px')
     : `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">${tiles.join('')}</div>`;   // desktop: the right column's head, so the map starts high
-  const search=B.search('imSearch', mob?'Machine, operator, place…':'Search machine, operator, district, PS', S.imQ);
-  const clear=A.narrowed ? B.ghost('imclear','Clear') : '';
-  const controls = mob
-    ? `<div style="display:flex;gap:8px;margin-bottom:10px">${search}${B.filtersBtn('imfilt', A.nF-(A.q?1:0)-(A.status?1:0))}</div>${imChipsHTML(A,true)}`
-    : B.cardBox(`<div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">${search}${imControlsHTML(A,false)}<span style="flex:1"></span>${clear}</div>
-        ${imChipsHTML(A,false)}</div>`, 'margin-bottom:16px');
-  const legend=`<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:${W2.ink}">${(A.stKeys.length?A.stKeys:['PS','Field']).map(k=>`<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${imMark(k,12)}${E(imSt(k).t)}</span>`).join('')}
+  const controls = mob ? `<div style="margin-bottom:12px">${imFilterHTML(A,true)}</div>`
+    : B.cardBox(`<div style="padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${imFilterHTML(A,false)}<span style="flex:1"></span>${IM.at?`<span style="font-size:12.5px;color:${W2.ink2}">Sheet read at ${E(IM.at)}</span>`:''}</div>`, 'margin-bottom:16px');
+  const legend=`<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:${W2.ink}">${A.stKeys.filter(k=>k!=='Unknown').map(k=>`<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${imMark(k,12)}${E(imSt(k).t)}</span>`).join('')}
       <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:${IM_STATUS.PS.col};color:#fff;font:700 9.5px 'IBM Plex Mono'">12</span>Machines at one spot</span></div>
-    ${A.noPos.length?`<div style="font-size:12.5px;color:${W2.ink2};margin-top:8px">${fmt(A.noPos.length)} machine${A.noPos.length===1?' has':'s have'} no position and ${A.noPos.length===1?'is':'are'} only in the list below.</div>`:''}`;
+    ${A.noPos.length?`<div style="font-size:12.5px;color:${W2.ink2};margin-top:8px">${fmt(A.noPos.length)} machine${A.noPos.length===1?' has':'s have'} no location on the sheet and ${A.noPos.length===1?'is':'are'} only in the list below.</div>`:''}`;
   const mapHead=`<div style="display:flex;align-items:center;gap:10px;padding:${mob?'12px 14px':'13px 16px'};border-bottom:1px solid ${W2.line2}">
-      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">${A.st?E(imStName(A.st)):'India'}${A.dist?' · '+E(A.dist):''}${A.ps?' · '+E(A.ps):''}</div><div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">${fmt(A.n-A.noPos.length)} on the map · ${mob?'tap':'point at'} a pin for its machines</div></div>
+      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">India${A.plan?' · planned machines':''}</div><div style="font-size:12.5px;color:${W2.ink2};margin-top:2px">${fmt(A.n-A.noPos.length)} on the map · ${mob?'tap':'point at'} a pin for its machines</div></div>
       ${mob?'':zoomCtrlsFor(false)}</div>`;
   const box = !ready ? `<div style="height:${mob?'320px':'560px'};display:flex;align-items:center;justify-content:center;color:${W2.ink2};font-size:13px">Loading the map…</div>`
-    : `<div id="imHost" style="position:relative;background:radial-gradient(ellipse at 50% 40%,#F2F7FC 0%,#FFFFFF 75%);${mob?`aspect-ratio:${IM.W}/${IM.H};max-height:66vh;width:100%`:'height:clamp(460px,calc(100vh - 400px),900px)'};overflow:hidden">${mob?zoomOverlayFor(true):''}</div>`;
+    : `<div id="imHost" style="position:relative;background:radial-gradient(ellipse at 50% 40%,#F2F7FC 0%,#FFFFFF 75%);${mob?`aspect-ratio:${IM.W}/${IM.H};max-height:66vh;width:100%`:'height:clamp(460px,calc(100vh - 330px),900px)'};overflow:hidden">${mob?zoomOverlayFor(true):''}</div>`;
   const map=`<div style="${w2card(mob?18:16)};overflow:hidden;${mob?'margin-top:12px':''}">${mapHead}${box}<div style="padding:${mob?'12px 14px':'12px 16px'};border-top:1px solid ${W2.line2}">${legend}</div></div>`;
-  const stT=imTableHTML('By state', `${mob?'Tap':'Click'} a state to zoom to it`, A.byState, A, mob, 'st');
-  const psT=imTableHTML('By base PS', 'Machines based at each PS: in it now, or out in the field', A.byPs, A, mob, 'ps');
+  const stT=imTableHTML('By state', `${mob?'Tap':'Click'} a state to zoom the map to it`, A.byState, A, mob, 'st');
+  const psT=imTableHTML('By PS', 'Machines of each PS: in it now, or out in the field', A.byPs, A, mob, 'ps');
   const list=imListHTML(A, mob);
-  if(mob) return demo+kpis+controls+map+`<div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">${stT}${psT}</div>`+list;
-  return demo+controls+`<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start">${map}<div style="display:flex;flex-direction:column;gap:16px">${kpis}${stT}${psT}</div></div>`+list;
-}
-function imSheetHTML(){
-  const A=imAgg();
-  const foot=`<div style="display:flex;gap:10px">${A.narrowed?`<button data-act="imclear" style="min-height:48px;padding:0 16px;border:1px solid ${W2.line};border-radius:12px;background:#fff;color:${W2.ink};font:600 14px ${W2.font};cursor:pointer">Clear</button>`:''}<button data-act="sheetclose" style="flex:1;min-height:48px;border:none;border-radius:12px;background:${W2.ink};color:#fff;font:600 14px ${W2.font};cursor:pointer">Show ${fmt(A.n)} machine${A.n===1?'':'s'}</button></div>`;
-  return mSheetHTML('Filters', `<div style="display:flex;flex-direction:column;gap:14px">${imControlsHTML(A,true)}</div>`, 'sheetclose', foot);
+  if(mob) return kpis+controls+map+`<div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">${stT}${psT}</div>`+list;
+  return controls+`<div style="display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start">${map}<div style="display:flex;flex-direction:column;gap:16px">${kpis}${stT}${psT}</div></div>`+list;
 }
 function imCSV(){
   const A=imAgg();
-  const head=['Machine','Company','Status','State','District','Base PS','Status since','Days in status','Operator','Operator mobile','Last ping','Latitude','Longitude'];
-  const lines=[head.join(',')].concat(A.mcs.map(m=>[m.mc,m.org,imSt(m.status).t,imStName(m.st),m.dist,m.ps,m.since,imDays(m.since)??'',m.op,m.opMob,m.ping,m.lat??'',m.lon??''].map(csvCell).join(',')));
-  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'}));
-  a.download=`India-machine-map_${A.st||'India'}${A.status?'_'+A.status:''}${IM.demo?'_DEMO':''}_${imToday()}.csv`;
+  const head=['Machine','Planned','Status','PS','State','Cost bucket (total)','Cost bucket (essential)','Position','Latitude','Longitude'];
+  const lines=[head.join(',')].concat(A.mcs.map(m=>[m.mc,m.planned?'Yes':'No',imSt(m.status).t,m.ps,imStName(m.st),m.bucket,m.bucketE,imFrom(m),m.lat??'',m.lon??''].map(csvCell).join(',')));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8'}));
+  a.download=`India-machine-map_${A.plan?'planned':'all-other'}_${imToday()}.csv`;
   document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },0);
 }
 function drawIndiaMap(){
@@ -12629,19 +12615,20 @@ function drawIndiaMap(){
   const k=mapK(svg), touch=mapTouch();
   const el=(t,a)=>{ const n=document.createElementNS(NS,t); for(const x in a) n.setAttribute(x,a[x]); return n; };
   const has=new Set(A.mcs.map(m=>m.st));
-  IM.base.forEach(b=>{ const p=el('path',{d:b.d, fill:A.st===b.code?'#DCE6F2':has.has(b.code)?'#E9EEF4':'#F4F5F7', stroke:'#FFFFFF','stroke-width':1.2, 'stroke-linejoin':'round'});
-    if(has.has(b.code)&&A.st!==b.code){ p.style.cursor='pointer'; p.dataset.st=b.code; } g.appendChild(p); });
-  // Fit: a machine asked for from the list → it (on a phone, high in the box: its card docks over the lower half); a state → that state; other filters → the pins in view; else all India.
+  IM.base.forEach(b=>{ const p=el('path',{d:b.d, fill:has.has(b.code)?'#E9EEF4':'#F4F5F7', stroke:'#FFFFFF','stroke-width':1.2, 'stroke-linejoin':'round'});
+    if(has.has(b.code)){ p.style.cursor='pointer'; p.dataset.st=b.code; } g.appendChild(p); });
+  // Fit: a machine asked for from the list → it (on a phone, high in the box: its card docks over the lower half); a state or PS
+  // picked from a table → it; the filter changed → all India.
   const sig=A.sig;
   const fitBox=(x0,y0,x1,y1,mx)=>{ const s=Math.max(1,Math.min(mx||6,0.86*Math.min(W/Math.max(40,x1-x0),H/Math.max(40,y1-y0)))); scale=s; tx=W/2-(x0+x1)/2*s; ty=H/2-(y0+y1)/2*s; };
   if(IM.focus){ const m=A.mcs.find(x=>x.mc===IM.focus);
     if(m&&m.lat!=null){ const [x,y]=IM.proj(m.lon,m.lat); scale=Math.max(scale,5); tx=W/2-x*scale; ty=H*(mob?0.28:0.5)-y*scale; IM.pinned=m.lat.toFixed(4)+','+m.lon.toFixed(4); }
     IM.focus=''; IM.sig=sig; requestAnimationFrame(()=>host.scrollIntoView({ behavior:mxReduce()?'auto':'smooth', block:'center' })); }   // the list sits below the map: bring it back
-  else if(IM.sig!==sig){ IM.sig=sig; IM.pinned=null;
-    const sb=A.st&&IM.base.find(b=>b.code===A.st);
-    if(sb&&!A.dist&&!A.ps&&!A.q) fitBox(...sb.bb,5);
-    else if(A.narrowed&&groups.length){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; groups.forEach(q=>{ const [x,y]=IM.proj(q.lon,q.lat); x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y); }); fitBox(x0,y0,x1,y1,6); }
-    else { scale=1; tx=0; ty=0; } }
+  else if(IM.zoom){ const z=IM.zoom; IM.zoom=null; IM.sig=sig;
+    if(z.st){ const sb=IM.base.find(b=>b.code===z.st); if(sb){ IM.pinned=null; fitBox(...sb.bb,5); } }
+    else if(z.lat!=null){ const [x,y]=IM.proj(z.lon,z.lat); scale=Math.max(scale,5); tx=W/2-x*scale; ty=H*(mob?0.28:0.5)-y*scale; IM.pinned=z.lat.toFixed(4)+','+z.lon.toFixed(4); }
+    if(z.scroll) requestAnimationFrame(()=>host.scrollIntoView({ behavior:mxReduce()?'auto':'smooth', block:'center' })); }
+  else if(IM.sig!==sig){ IM.sig=sig; IM.pinned=null; scale=1; tx=0; ty=0; }
   const pins=[];
   groups.forEach(q=>{ const [cx,cy]=IM.proj(q.lon,q.lat), n=q.list.length, s=imSt(q.tone), ps=q.tone==='PS';
     const r=(touch?5:4.5)*k*(n>=100?2.6:n>=10?2.1:n>1?1.7:1);
@@ -12675,7 +12662,7 @@ function drawIndiaMap(){
     p.gg.addEventListener('click',e=>{ e.stopPropagation(); clearTimeout(hideT); open(p,true); });
   });
   svg.addEventListener('click',e=>{
-    if(!touch){ const st=e.target.dataset&&e.target.dataset.st; if(st){ setState({imSt:st, imDist:'', imPs:''}); return; } if(e.target===svg||e.target.tagName==='path') close(); return; }
+    if(!touch){ const st=e.target.dataset&&e.target.dataset.st; if(st&&!IM.pinned){ IM.zoom={st}; drawIndiaMap(); return; } if(e.target===svg||e.target.tagName==='path') close(); return; }
     const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const ctm=g.getScreenCTM(); if(!ctm) return; const q=pt.matrixTransform(ctm.inverse());
     let best=null,bd=Infinity; pins.forEach(p=>{ const d=Math.hypot(p.cx-q.x,p.cy-q.y); if(d<bd){ bd=d; best=p; } });
     if(best && bd<=22*k/scale) open(best,true); else close();
@@ -15405,7 +15392,6 @@ function mobileHTML(v){
       ${S.sheet==='filters' ? mSheetHTML('Filters', mFiltersHTML(v), 'sheetclose', mFiltersFooterHTML(v)) : ''}
       ${S.sheet==='more'    ? mSheetHTML('All pages', mMoreHTML(), 'sheetclose') : ''}
       ${S.sheet==='iotfilters' && curProject().iot ? iotSheetHTML() : ''}
-      ${S.sheet==='imfilters' && S.view==='imap' && IM.loaded ? imSheetHTML() : ''}
       ${S.sheet==='wpfilters' && S.view==='wplan' && WRET.loaded && wSees() ? wpSheetHTML() : ''}
       ${S.sheet==='wtfilters' && (S.view==='wterr'||S.view==='wam'||S.view==='wfo'||S.view==='wmap'||S.view==='wtop'||S.view==='wbd'||S.view==='wmc'||S.view==='w250'||S.view==='w500') && WRET.loaded && wSees() ? wtSheetHTML() : ''}
     </div>
@@ -15681,7 +15667,7 @@ function setState(patch){
   render();
 }
 
-app.addEventListener('input', e=>{ if(e.target.id==='wsimRun'||e.target.id==='wsimApr') wsimLive(e.target); else if(e.target.id==='searchInput') setState({search:e.target.value}); else if(e.target.id==='wpSearch') setState({wpQ:e.target.value}); else if(e.target.id==='imSearch') setState({imQ:e.target.value}); else if(e.target.id==='wtSearch') setState({wtQ:e.target.value}); else if(e.target.id==='wdrSearch') setState({wdrQ:e.target.value}); else if(e.target.id==='wmcSearch'){ const v=e.target.value, m=wmcExact(v); setState(m?{wmcQ:v, selected:m}:{wmcQ:v}); if(m) track('machine_open',{ machine:m.mc, project:'wheat', via:'search' }); } else if(e.target.id==='iotSearch') setState({iotQ:e.target.value, iotLimit:IOT_PAGE}); else if(e.target.id==='ciSearch') setState({ciQ:e.target.value}); });
+app.addEventListener('input', e=>{ if(e.target.id==='wsimRun'||e.target.id==='wsimApr') wsimLive(e.target); else if(e.target.id==='searchInput') setState({search:e.target.value}); else if(e.target.id==='wpSearch') setState({wpQ:e.target.value}); else if(e.target.id==='wtSearch') setState({wtQ:e.target.value}); else if(e.target.id==='wdrSearch') setState({wdrQ:e.target.value}); else if(e.target.id==='wmcSearch'){ const v=e.target.value, m=wmcExact(v); setState(m?{wmcQ:v, selected:m}:{wmcQ:v}); if(m) track('machine_open',{ machine:m.mc, project:'wheat', via:'search' }); } else if(e.target.id==='iotSearch') setState({iotQ:e.target.value, iotLimit:IOT_PAGE}); else if(e.target.id==='ciSearch') setState({ciQ:e.target.value}); });
 app.addEventListener('change', e=>{
   if(e.target.id==='stSelect'){ const w=e.target.value; if(!w||gateAllowsState(w)) setState({st:w, terr:'', cluster:'', am:'', co:'', expanded:{}}); }
   else if(e.target.id==='terrSelect') setState({terr:e.target.value, cluster:''});
@@ -15696,9 +15682,6 @@ app.addEventListener('change', e=>{
   else if(e.target.id==='snToSel'){ const t=snakeDateToOff(e.target.value); if(t!=null) setState({snTo:t, snFrom:Math.min(t,state.snFrom)}); }
   else if(e.target.id==='pmStateSel') setState({pmState:e.target.value});
   else if(e.target.id==='mpTerrSel') setState({mpTerr:e.target.value});
-  else if(e.target.id==='imStSel') setState({imSt:e.target.value, imDist:'', imPs:''});   // India machine map: a parent clears its children
-  else if(e.target.id==='imDistSel') setState({imDist:e.target.value, imPs:''});
-  else if(e.target.id==='imPsSel') setState({imPs:e.target.value});
   else if(e.target.id==='wpStSel'){ const w=e.target.value; if(!w||gateAllowsState(w)) setState({wpSt:w, wpTerr:'', wpTm:'', wpFo:''}); }   // page-local; a parent clears its children
   else if(e.target.id==='iotStSel'){ const w=e.target.value; if(!w||gateAllowsState(w)) setState({iotSt:w, iotLimit:IOT_PAGE}); }   // page-local
   else if(e.target.id==='iotFrom'){ const f=e.target.value; if(f) setState({itFrom:f, itTo:(state.itTo&&state.itTo<f)?f:state.itTo, iotLimit:IOT_PAGE}); }
@@ -15840,16 +15823,13 @@ app.addEventListener('click', e=>{
     case 'wday': setState({wDay:''}); break;
     case 'wmshow': setState({wmShow:el.dataset.k}); break;
     // India machine map (page-local filters; a row in the state / PS tables toggles that filter).
-    case 'imstatus': setState({imStatus:el.dataset.k||''}); break;
-    case 'imorg': setState({imOrg:el.dataset.k||''}); break;
-    case 'imst': { const k=el.dataset.k||''; setState(s=>({imSt:s.imSt===k?'':k, imDist:'', imPs:''})); break; }
-    case 'imps': { const k=el.dataset.k||''; setState(s=>({imPs:s.imPs===k?'':k})); break; }
-    case 'imclear': setState({imQ:'', imOrg:'', imSt:'', imDist:'', imPs:'', imStatus:''}); break;
+    case 'implan': setState({imPlan:el.dataset.k==='planned'?'planned':'other'}); break;
+    case 'imzoom': { const k=el.dataset.k||'', A=imAgg(), r=el.dataset.kind==='st'?null:A.byPs.find(x=>x.k===k);
+      IM.zoom = el.dataset.kind==='st' ? { st:k, scroll:true } : r&&r.lat!=null ? { lat:r.lat, lon:r.lon, scroll:true } : null; if(IM.zoom) drawIndiaMap(); break; }
     case 'imfocus': IM.focus=el.dataset.mc; IM.sig=null; render(); break;
     case 'imcsv': imCSV(); track('csv_download',{ view:'imap' }); break;
     case 'immore': setState(s=>({imLimit:(s.imLimit||IM_PAGE)+IM_PAGE})); break;
     case 'imallt': setState(s=>({imAllT:{...(s.imAllT||{}), [el.dataset.k]:true}})); break;
-    case 'imfilt': setState({sheet:'imfilters'}); break;
     case 'imretry': IM.error=''; IM.loaded=false; loadIm(); break;
     case 'wcper': setState({wcPer:el.dataset.k}); break;
     case 'wcall': setState({wcAll:true}); break;

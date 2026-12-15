@@ -186,28 +186,38 @@ edit would break:
   inside `prefers-reduced-motion:no-preference` and `mxReduce()` checks the same query.
 
 ## India machine map (`imap`, `#/india-map`, Dinesh 2026-12-15)
-Every machine on one map of the whole country, with where it stands: **in a PS** or **in the field**. Kharif admin only
-(`GATED_VIEWS`), in the rail's Today group after Map and on the phone's All pages. Chromeless with its own filters, all
-page-local (`im*` in `state`): status chips with counts (All · In PS · In field), Company, State → District (disabled
-until a state is picked), **Base PS**, search. Then KPI tiles, the map, a By state and a By base PS table (a row toggles
-that filter), and the machine list (60 at a time, CSV; a row zooms the map to that machine and opens its card).
-- **DEMO DATA until the sheet exists.** `IMAP_SRC` is blank, so `imDemo()` makes 870 seeded machines in the seven
-  programme states, and an amber strip on the page says every figure is made up. **To go live, fill `IMAP_SRC`
-  (sheetId + gid) and nothing else**: `imBuild` reads the tab by header NAME (machine, organisation/company, status,
-  state, district, PS/base/station, lat, long, operator, operator mobile, since/date, ping); only machine + status are
-  required. Re-check those patterns against the real headers when the sheet arrives. Demo rows carry no phone numbers,
-  so no Call link can ring a made-up number. Every load logs `[MP-Ops] india machine map → {…}`.
-- **Status** folds the sheet's cell: any cell with the word PS → `PS`, "field" → `Field`; any other value keeps its own
-  words, gets a grey pin and its own chip, so a third status needs no code. "PS" is used as the sheet will say it; its
-  long name was not given.
-- **Base PS** = the PS a machine belongs to, in it or out. The PS filter keeps a PS's machines wherever they are, and the
-  PS table reads based here / in PS now / in the field. If the sheet only names a PS for machines IN one, this column
-  will read blank for the field ones and the filter narrows to PS machines only.
+Every machine on one map of the whole country, with where it stands: **in a PS** (parking space) or **in the field**.
+Kharif admin (`GATED_VIEWS`) and PIN 0808. Chromeless, its own page: KPI tiles, the map, a By state and a By PS table (a row
+ZOOMS the map to that state / PS, it does not filter), and the machine list (60 at a time, CSV; a row zooms to the machine).
+- **Source: the sheet "Bifurcation of 3090 machine based on cost 2026 - Copy - Summary Clean"** (`IMAP_SRC`, id
+  `1qopDPF44JU4smfiyOH5PwS6rLk12gXmn-sdy_Zdiu9c`, first tab — `gid` blank exports the first tab). Columns by header NAME
+  (`imBuild`): Machine Number · Bucket(Total cost) · Bucket (essential) · Current State · **Parking Space (E)** · Latitude ·
+  Longitude · **Lat/Long Source (H)**. 3,090 rows, all UPL. It must stay "anyone with the link can view" or the export
+  fails. Every load logs `[MP-Ops] india machine map → {…}` — read it first if a count looks wrong. The demo data is gone.
+- **ONE filter (Dinesh 2026-12-15): All other machines (default) · Planned machines** (`state.imPlan`). Planned = the
+  bucket reads "Planned Machine" (1,318); the rest are 1,772. No company / state / district / PS / search / status filter.
+- **PS name: column E where it names one, else column H's** ("Random state PS: Abohar" → Abohar). **The word "random" is
+  never shown, and no note says a position was assigned (by request).** Names are standardised: `imPsKey` drops PS / P.S /
+  -ps / Parking / "- Telangana" / "Di. Amravati" and folds case; `IM_PS_ALIAS` joins two spellings of one PS (Kapurthla,
+  Bathida, Nathea, Ina Khera / Ina Keda → Ena Kheda, Kolayat 2, Halwad (Ghanshyampur) [2], Zira PS - Valtoha / Valthoa,
+  Chincholi (Kale) → Chincholi BK, Dholi → Dhori …) — **every pair was checked to share coordinates on the sheet**, or
+  one side has none; a group shows under its most-used spelling (`IM_PS_NAME` overrides: SGNR WH → Sri Ganganagar WH).
+  E and H name DIFFERENT PSes on 215 rows; E wins. 161 PS names in all.
+- **Status from E**: Field → in field; Machine sold / Sold out / bucket "Sold Machine" → Sold (grey); a PS name (E or H)
+  → in PS; E blank with a last-ping point (planned machines) → in field; no point at all → "Location not known" (list only).
+  Live: others = 1,653 in PS · 45 field · 64 sold · 10 not known; planned = 54 in PS · 1,262 field.
+- **Position**: a "Last ping" row keeps its own point; any other row goes to its PS's point (H's PS rows and "Parking
+  space" rows give it), so a machine whose E names another PS than H moves to E's PS. Repaired, not shown: **72 Telangana
+  rows carry the latitude in BOTH cells** (longitude recovered from another row at that latitude), and **27 points more
+  than 6° from their state's machines** (Gujarat PSes with Telangana coordinates) are dropped for the PS's point.
+  66 E-only names (148 machines, mostly Gujarat / Maharashtra villages and a few PSes such as Ishadra, Patra, Talegaon)
+  have no point of their own on the sheet and stay at the point their row gives (`log.psNoPoint`); `IM_PS_AT` lends one
+  where it is known (SGNR WH → Sri Ganganagar). Bhogpur carries Abohar's coordinates on the sheet — a sheet fix.
 - **Map**: `states/india-full` outlines, loaded on first visit. Pins hold one screen size under zoom through a new
   `data-fix` rule in `applyTransform` (translate + 1/scale on a whole `<g>`). **Shape carries the status as well as the
   colour**: PS = rounded blue square, field = green circle; machines at one spot are one pin with a count (a PS is
   always one). Small groups paint first, so counts stay on top; state labels paint over the pins with a halo.
-  A picked state fits to its outline; other filters fit to the pins; a click on a state on desktop picks it.
+  A click on a state (desktop) or a By state / By PS row zooms the map (`IM.zoom`); switching the filter resets to India.
 - **PIN 0808 sees this page and nothing else** (Dinesh 2026-12-15). It is its own project, `fleet` (`PROJECTS.fleet`,
   `views:['imap']`, role `fleet`), so no Kharif page, machine sheet, weather or side tab loads for it, and every other
   address bounces to `#/india-map`. `imap` is deliberately NOT in that project's `only`, so the Kharif admin keeps it.
