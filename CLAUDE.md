@@ -13,6 +13,8 @@ HTML/CSS/JS + inline-SVG maps. Same deploy shape as `din8shh.github.io/MP-map-vi
   every view consumes. Used as the demo/fallback dataset.
 - `mapdata.js` — `export const BASE` (MP district GeoJSON) + `COORDS` (territory
   centroids). Reused directly for map geometry.
+- `states/india-full/mapdata.js` — every Indian state / UT as one outline (districts dissolved), for the India machine map.
+  Built by `tools/india-full-build.py` from the same udit-001 source as `states/india/` (which holds only the seven programme states).
 - `bayer/index.html` — the **Bayer partner page**: self-contained, reads Bayer's own workbook (see **Partner pages**).
 - `manifest.webmanifest`, `sw.js`, `icons/` — the PWA (see **PWA** below). `icons/icon.svg` is the source; the PNGs
   were rasterised from it with macOS `qlmanage -t` + `sips` (no ImageMagick here).
@@ -182,6 +184,33 @@ edit would break:
 - Hover / press feedback is CSS only: buttons give under the finger (scale .97, .99 for full-width ones), clickable
   rows and cards tint (hover devices only). Transform and opacity only, so nothing shifts layout. Everything sits
   inside `prefers-reduced-motion:no-preference` and `mxReduce()` checks the same query.
+
+## India machine map (`imap`, `#/india-map`, Dinesh 2026-12-15)
+Every machine on one map of the whole country, with where it stands: **in a PS** or **in the field**. Kharif admin only
+(`GATED_VIEWS`), in the rail's Today group after Map and on the phone's All pages. Chromeless with its own filters, all
+page-local (`im*` in `state`): status chips with counts (All · In PS · In field), Company, State → District (disabled
+until a state is picked), **Base PS**, search. Then KPI tiles, the map, a By state and a By base PS table (a row toggles
+that filter), and the machine list (60 at a time, CSV; a row zooms the map to that machine and opens its card).
+- **DEMO DATA until the sheet exists.** `IMAP_SRC` is blank, so `imDemo()` makes 870 seeded machines in the seven
+  programme states, and an amber strip on the page says every figure is made up. **To go live, fill `IMAP_SRC`
+  (sheetId + gid) and nothing else**: `imBuild` reads the tab by header NAME (machine, organisation/company, status,
+  state, district, PS/base/station, lat, long, operator, operator mobile, since/date, ping); only machine + status are
+  required. Re-check those patterns against the real headers when the sheet arrives. Demo rows carry no phone numbers,
+  so no Call link can ring a made-up number. Every load logs `[MP-Ops] india machine map → {…}`.
+- **Status** folds the sheet's cell: any cell with the word PS → `PS`, "field" → `Field`; any other value keeps its own
+  words, gets a grey pin and its own chip, so a third status needs no code. "PS" is used as the sheet will say it; its
+  long name was not given.
+- **Base PS** = the PS a machine belongs to, in it or out. The PS filter keeps a PS's machines wherever they are, and the
+  PS table reads based here / in PS now / in the field. If the sheet only names a PS for machines IN one, this column
+  will read blank for the field ones and the filter narrows to PS machines only.
+- **Map**: `states/india-full` outlines, loaded on first visit. Pins hold one screen size under zoom through a new
+  `data-fix` rule in `applyTransform` (translate + 1/scale on a whole `<g>`). **Shape carries the status as well as the
+  colour**: PS = rounded blue square, field = green circle; machines at one spot are one pin with a count (a PS is
+  always one). Small groups paint first, so counts stay on top; state labels paint over the pins with a halo.
+  A picked state fits to its outline; other filters fit to the pins; a click on a state on desktop picks it.
+- **It borrows the shared pan/zoom engine and so sets the global `W` / `H` / `_g`.** `imRestore()`, the first thing
+  `render()` does, re-derives the Kharif map's `W` / `H` / `proj` from `BASE` (`setupProj`) once the reader leaves —
+  without it the Kharif Map came back drawn into the India viewBox.
 
 ## Dashboard plan (`docs/dashboard-plan.md`, 2026-10-22)
 A review against the DataCamp / Pencil & Paper dashboard rules: problems D1–D14, decisions, phases 1–7. Phases 1–5

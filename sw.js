@@ -22,7 +22,7 @@ const SHELL = 'ops-shell-v1', DATA = 'ops-data-v1', FONTS = 'ops-fonts-v1';
 const PRECACHE = [
   './', './index.html', './machines.js', './mapdata.js', './wheat-ly.js?v=3', './manifest.webmanifest',
   './states/india/mapdata.js', './states/MH/mapdata.js', './states/TG/mapdata.js', './states/GJ/mapdata.js',
-  './states/RJ/mapdata.js', './states/PB/mapdata.js', './states/HR/mapdata.js',
+  './states/RJ/mapdata.js', './states/PB/mapdata.js', './states/HR/mapdata.js', './states/india-full/mapdata.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
 ];
 
