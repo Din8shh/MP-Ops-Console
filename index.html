@@ -311,6 +311,8 @@
   .x3m .mhd{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 8px) 20px 8px;border-bottom:1px solid #d9dfdc;background:#fff}
   .x3m .mnav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid #d9dfdc;padding:4px 6px calc(env(safe-area-inset-bottom) + 8px);background:#fff}
   .x3m .mnav button{text-align:center;padding:12px 0;font-size:13.5px;font-weight:700;color:#55625f;min-height:48px}
+  .x3m .xfoot button{min-height:44px!important}
+  @media (max-width:349px){ .x3m .mnav{grid-template-columns:1fr 1fr 1.3fr 1fr 1.1fr;padding-left:2px;padding-right:2px} .x3m .mnav button{font-size:13px} }
   .x3m .mnav button[aria-current]{color:#0b6b66;box-shadow:inset 0 3px 0 #0b6b66}
   .x3m .mrow{display:flex;gap:12px;align-items:center;border-top:1px solid #d9dfdc;padding:12px 0;min-height:64px;width:100%}
   .x3m .seg{display:flex}
@@ -15688,7 +15690,7 @@ const XL = { ran:'Ran', fix:'To fix', staff:'To staff', ask:'To ask' };
 const X_INK='#17211f', X_INK2='#55625f', X_RULE='#d9dfdc', X_TEAL='#0b6b66', X_RED='#c2331c';
 const X_PAGE = 60, X_QPAGE = 20;
 Object.assign(state, { xCh:'cum', xGrp:'ask', xBy:'am', xTab:'queue', xLane:'', xCi:'', xTech:'', xSel:'', xLim:X_QPAGE, xLang:'en', xDidAll:false,
-  xMv:'list', xF:'all', xQ:'', xSort:'season', xMLim:X_PAGE, xMapBy:'acres', xDist:'', xDistAll:false, xMapDay:'', xMvOff:{}, xRound:null, xMe:null,
+  xMv:'list', xF:'all', xQ:'', xSort:'season', xMLim:X_PAGE, xMapBy:'acres', xDist:'', xDistAll:false, xMapDay:'', xMvOff:{}, xRound:null, xMe:null, xNear:'', xNearLim:8, xGeo:'',
   xTeamSort:'w', xTeamOpen:{}, xTeamLim:X_PAGE, xRun:null, xEach:null, xEnd:1, xFq:'', xAuto:'' });
 
 /* ---- words and numbers ---- */
@@ -15820,6 +15822,9 @@ function xNotes(X){
   return out.map((t,i)=>`<div class="xnote" style="${i?`border-top:1px solid ${X_RULE}`:''}">${t}</div>`).join('');
 }
 // One CSV shape for every page: a machine a line, with everything the older pages' downloads carried.
+const xFirstD = () => (WRET.log&&WRET.log.firstDate)||'';
+// The width a phone page really has to draw in: the screen less its margins, or the desktop's handset preview.
+const xPhoneW = () => isPhone()?Math.max(260,Math.min(window.innerWidth,680)-40):330;
 function xCSV(name, list, extra){
   const D=WRET.yday, r1=v=>Math.round((+v||0)*10)/10, ex=extra||{ head:[], row:()=>[] };
   const head=[...ex.head,'Machine','Company','State','Territory','Retailer','Village','Status',`Acres ${D}`,'Acres last 7 days','Acres the 7 days before',`Season acres to ${D}`,'Days ran','Last ran','Worth a day (ac)',
@@ -15863,9 +15868,11 @@ function x3HTML(){
   return mob ? xPhoneHTML(X,page,vk) : xDeskHTML(X,page,vk);
 }
 const xOwnsScroll = (vk,mob) => vk==='xwork'&&state.xTab==='queue'&&!mob;   // the Queue's three columns scroll by themselves
+// What the header controls say before there is a sheet to choose from.
+const xNoData = () => WRET.error&&!WRET.loading?'No data':'Loading';
 function xDeskHTML(X, page, vk){
   const nav=X3_NAV.map(([k,l])=>`<button type="button" id="x3n-${k}" data-act="view" data-view="${k}"${k===vk?' aria-current="page"':''}>${l}</button>`).join('');
-  const scp=X?`${E(X.scope)}, ${fmt(X.n)} ${X.unit}`:'Loading';
+  const scp=X?`${E(X.scope)}, ${fmt(X.n)} ${X.unit}`:xNoData();
   const notes=xNotes(X), own=X&&xOwnsScroll(vk,false);
   return `<div class="x3">
     <header class="xtop"><div class="wrap">
@@ -15885,7 +15892,7 @@ function xPhoneHTML(X, page, vk){
       <header class="mhd">
         <div style="min-width:0;display:flex;flex-direction:column">
           <button type="button" id="x3bDay" data-act="x3-open" data-k="x3day" aria-haspopup="dialog"${X?'':' disabled'} style="font-size:18px;font-weight:800;line-height:1.2;min-height:44px;display:flex;align-items:center;gap:8px;margin:-8px 0 -6px;white-space:nowrap">${X?xWeekD(X.D):'Ops Console'} ${X?X_ICO.down:''}</button>
-          <button type="button" id="x3bScope" data-act="x3-open" data-k="x3scope" aria-haspopup="dialog"${X?'':' disabled'} class="el" style="font-size:13px;color:${X_INK2};min-height:44px;margin:-12px 0 -10px;max-width:100%;display:flex;align-items:center;gap:6px"><span class="el">${X?`${E(X.scope)}, ${fmt(X.n)}${wDepAll()?'':' deployed'}`:'Loading'}</span>${X?X_ICO.down:''}</button>
+          <button type="button" id="x3bScope" data-act="x3-open" data-k="x3scope" aria-haspopup="dialog"${X?'':' disabled'} class="el" style="font-size:13px;color:${X_INK2};min-height:44px;margin:-12px 0 -10px;max-width:100%;display:flex;align-items:center;gap:6px"><span class="el">${X?`${E(X.scope)}, ${fmt(X.n)}${wDepAll()?'':' deployed'}`:xNoData()}</span>${X?X_ICO.down:''}</button>
         </div>
         <button type="button" class="btn" id="x3bFind" data-act="x3-open" data-k="x3find" aria-haspopup="dialog"${X?'':' disabled'} style="padding:0 16px;flex:none">Find</button>
       </header>
@@ -15903,11 +15910,11 @@ function xPhoneHTML(X, page, vk){
 }
 /* What each page's foot says: what the figures cover, how old they are, and the way to the older pages. */
 const X_FOOT = {
-  xtoday:X=>['Machine counts are '+(wDepAll()?'every machine on the sheet':'machines marked deployed')+(xWithBayer()?'':', UPL and SWAL')+'.','Season totals are every machine of the programme, Bayer included, from 15 October.'],
+  xtoday:X=>['Season figures: every machine of the programme, Bayer included, from 15 October, as the seasons tab records them.','Yesterday’s machines and the teams: '+(wDepAll()?'every machine on the sheet':'machines marked deployed')+(xWithBayer()?'':', UPL and SWAL')+', by the acres each device measured (IoT acres). The two are separate records and do not add up to each other.'],
   xwork:X=>['“Worth a day” is an estimate: the machine’s own acres on a day it runs × the share of its territory running now.'],
-  xmach:X=>['Acres are IoT acres to the day at the top. Positions are the last ping, good to about 1 km.'],
-  xteams:X=>['Acres are IoT acres, the same figure as Today and Machines. A machine counts under the people its row on the sheet names.'],
-  xseason:X=>['Season totals are every machine of the programme, Bayer included, from 15 October.'] };
+  xmach:X=>['Acres are what each device measured (IoT acres), to the day at the top. Positions are the last ping, good to about 1 km.'],
+  xteams:X=>['Acres are what each device measured (IoT acres) since '+xLong(xFirstD())+', as on Machines. The season total on Today is a separate record, the only one last season can be compared on, so the two do not match.','A machine counts under the people its row on the sheet names.'],
+  xseason:X=>['Season figures: every machine of the programme, Bayer included, from 15 October, as the seasons tab records them.'] };
 function xFootHTML(X, mob, vk){
   const old=(X3_OLD[vk]||[]).filter(k=>!roleHidesView(k)), pn=wPingDead()?`<span style="color:${X_RED}">Machine locations have not updated since ${xLong(wPingLast())}.</span>`:'';
   const L=X_FOOT[vk](X), at=dataMode==='live'?`Data loaded at ${E(WRET.at||lastUpdated||'')}`:`Data from ${E(WRET.at||lastUpdated||'')}`, sp=wLoadTxt();
@@ -15919,7 +15926,7 @@ function xLoadingHTML(mob){
   const cls=mob?'pad':'wrap', bar=(w,h,mt)=>`<div class="skel" style="width:${w};height:${h}px;border-radius:6px;background:#e8edea;margin-top:${mt||0}px"></div>`;
   if(WRET.error&&!WRET.loading) return `<div class="${cls}" style="padding-top:${mob?30:64}px;padding-bottom:40px"><h1 style="font-size:${mob?32:50}px;line-height:1.05;max-width:18ch">The sheet did not answer.</h1>
     <p class="s2" style="font-size:${mob?17:20}px;margin:16px 0 22px;max-width:52ch">${PWA.online?'Google did not send the machine sheet. Nothing is wrong with your device, and trying again usually works.':'You are offline, and this device has no earlier copy to show.'}</p>
-    <button type="button" class="btn pri" data-act="wpretry">Try again</button><p class="xs" style="margin-top:22px">${E(String(WRET.error))}</p></div>`;
+    <button type="button" class="btn pri" data-act="wpretry">Try again</button></div>`;
   const s=WRET.t0?Math.max(0,Math.round((Date.now()-WRET.t0)/1000)):0;
   return `<div class="${cls}" data-loading="1" role="status" style="padding-top:${mob?26:56}px"><p class="s2" style="font-size:${mob?16:18}px">Loading the machine sheet${s>1?`, ${s} seconds so far`:''}.${s>=15?' Google can be slow just after the sheet is edited.':''}</p>
     ${bar(mob?'92%':'62%',mob?34:58,22)}${bar(mob?'70%':'44%',mob?34:58,10)}${bar('100%',mob?150:300,34)}${bar('100%',44,26)}${bar('100%',44,12)}${bar('100%',44,12)}</div>`;
@@ -15968,6 +15975,8 @@ function xIndex(){
     add('Retailer',m.party,'',m); if(m.territory!==WRET_NO_TERR) add('Territory',m.territory,'',m); add('Village',m.village,'',m); });
   const v={ P:Object.values(P) }; _xIdx={ ref:WRET.machines, wtk:WTK.loaded, v }; return v;
 }
+// Where a person's machines are, most first. Two people can share a name and a manager; the places tell them apart.
+const xWhere = (ms, n) => { const c={}; ms.forEach(m=>{ if(m.territory&&m.territory!==WRET_NO_TERR) c[m.territory]=(c[m.territory]||0)+1; }); const l=Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b)); return l.slice(0,n).join(', ')+(l.length>n?` and ${l.length-n} more`:''); };
 function xFindHTML(q0){
   const q=String(q0||'').trim().toLowerCase(); if(!q) return `<p class="xs" style="padding:8px 2px">Type a machine number (the digits are enough), a name, a retailer, a village, a territory or a phone number.</p>`;
   const digits=/^\d+$/.test(q), num=s=>s.replace(/\D/g,''), ms=WRET.machines.filter(m=>m.mc.toLowerCase().includes(q)||(digits&&num(m.mc).startsWith(q))||(m.tickets||[]).some(t=>String(t.id).toLowerCase()===q))
@@ -15977,7 +15986,7 @@ function xFindHTML(q0){
   const row=(at,l,s,st)=>`<button type="button" class="lane" ${at} style="min-height:52px;text-align:left"><span style="min-width:0"><span class="el" style="display:block">${l}</span><span class="el s2" style="display:block;font-size:13.5px;font-weight:400">${s}</span></span>${st||''}</button>`;
   const M=ms.slice(0,6), Q=ps.slice(0,8);
   return (M.length?`<p class="xs" style="font-weight:600;padding:8px 10px 2px">Machines</p>`+M.map(m=>row(`data-act="wpmc" data-mc="${E(m.mc)}"`,E(m.mc),`${E(m.territory)}, ${E(m.party)}`,`<span style="color:${XC[xi(m).s]};white-space:nowrap">${XL[xi(m).s]}</span>`)).join(''):'')
-    + (Q.length?`<p class="xs" style="font-weight:600;padding:12px 10px 2px">People and places</p>`+Q.map(p=>row(`data-act="x3-who" data-k="${E(p.k)}"`,E(p.name),`${p.role}, ${xPl(p.mcs.length,'machine')}`)).join(''):'')
+    + (Q.length?`<p class="xs" style="font-weight:600;padding:12px 10px 2px">People and places</p>`+Q.map(p=>row(`data-act="x3-who" data-k="${E(p.k)}"`,E(p.name),`${p.role}, ${xPl(p.mcs.length,'machine')}${p.role!=='Territory'&&xWhere(p.mcs,2)?`, ${E(xWhere(p.mcs,2))}`:''}`)).join(''):'')
     + (ms.length>6||ps.length>8?`<p class="xs" style="padding:10px">More match. Type a little more.</p>`:'');
 }
 
@@ -16034,7 +16043,7 @@ function xSeaChart(se){
   const day=o=>xLong(wsnDate(se.y,o)), tip=i=>`${day(se.F+i)}: <span style="color:${X_TEAL}">${fmt(L[0].v[i])} ac</span>${L[1]&&L[1].k===1?`, last season ${fmt(L[1].v[i])}`:''}${cum?'':' a day'}`;
   _xCh={ n, X, Y, L, tip, R:C.R };
   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:8px;flex-wrap:wrap"><div id="x3tip" aria-live="polite" style="font-weight:600">${tip(n-1)}</div>${xSegH('Chart view',[['cum','Season so far'],['day','Each day']],cum?'cum':'day','x3-ch')}</div>
-    <svg id="x3sea" viewBox="0 0 ${C.W} ${C.H}" width="100%" role="img" aria-label="${E(`Acres ${cum?'since 15 October':'a day, 7-day average'}, ${L.map(s=>`${s.lab} ${fmt(s.v[n-1])}`).join(', ')}, by ${day(se.oL)}`)}" style="display:block;touch-action:pan-y">
+    <svg id="x3sea" data-fit="${C.W}" viewBox="0 0 ${C.W} ${C.H}" width="100%" role="img" aria-label="${E(`Acres ${cum?'since 15 October':'a day, 7-day average'}, ${L.map(s=>`${s.lab} ${fmt(s.v[n-1])}`).join(', ')}, by ${day(se.oL)}`)}" style="display:block;touch-action:pan-y">
       ${xTicks(top).map(v=>`<line x1="0" x2="${C.R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${X_RULE}"/><text x="0" y="${(Y(v)-5).toFixed(1)}" font-size="13" fill="${X_INK2}">${fmt(v)}</text>`).join('')}<line x1="0" x2="${C.R}" y1="${C.y0}" y2="${C.y0}" stroke="${X_RULE}"/>
       ${xt.map(([i,t],j)=>`<text x="${X(i).toFixed(1)}" y="322" font-size="13" fill="${X_INK2}"${j?` text-anchor="${i===n-1?'end':'middle'}"`:''}>${t}</text>`).join('')}
       ${[...L].reverse().map(s=>`<path d="${xPath(s.v,X,Y)}" fill="none" stroke="${s.c}" ${s.k===2?'stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"':s.k===1?'stroke-width="2.500"':'stroke-width="4"'} stroke-linejoin="round"/>`).join('')}
@@ -16043,14 +16052,14 @@ function xSeaChart(se){
 }
 let _xCh=null;
 function xSeaPhone(se){
-  const L=xSeaSeries(se,true).filter(s=>s.k<2), n=L[0].v.length, top=Math.max(1,...L.flatMap(s=>s.v)), X=i=>n>1?i*350/(n-1):0, Y=v=>134-v/top*112;
-  const at=(s,x)=>Y(s.v[Math.max(0,Math.min(n-1,Math.round(x/350*(n-1))))]);
+  const L=xSeaSeries(se,true).filter(s=>s.k<2), n=L[0].v.length, W=xPhoneW(), top=Math.max(1,...L.flatMap(s=>s.v)), X=i=>n>1?i*W/(n-1):0, Y=v=>134-v/top*112;
+  const at=(s,x)=>Y(s.v[Math.max(0,Math.min(n-1,Math.round(x/W*(n-1))))]);
   const hi=L.length>1&&L[1].v[n-1]>L[0].v[n-1]?L[1]:L[0], lo=L.find(s=>s!==hi), nm=s=>s.k?'last season':'this season';
-  const lab=(s,y)=>`<text x="350" y="${Math.max(12,Math.min(130,y)).toFixed(1)}" text-anchor="end" font-size="13"${s.k?'':' font-weight="700"'} fill="${s.tc}">${nm(s)}</text>`;
-  return `<svg viewBox="0 0 350 152" width="100%" role="img" aria-label="${E(`Acres since 15 October: this season ${fmt(L[0].v[n-1])}${L[1]?`, last season ${fmt(L[1].v[n-1])}`:''}`)}" style="display:block;margin-top:14px"><line x1="0" x2="350" y1="134" y2="134" stroke="${X_RULE}"/>
+  const lab=(s,y)=>`<text x="${W}" y="${Math.max(12,Math.min(130,y)).toFixed(1)}" text-anchor="end" font-size="13"${s.k?'':' font-weight="700"'} fill="${s.tc}">${nm(s)}</text>`;
+  return `<svg viewBox="0 0 ${W} 152" width="100%" role="img" aria-label="${E(`Acres since 15 October: this season ${fmt(L[0].v[n-1])}${L[1]?`, last season ${fmt(L[1].v[n-1])}`:''}`)}" style="display:block;margin-top:14px"><line x1="0" x2="${W}" y1="134" y2="134" stroke="${X_RULE}"/>
     ${[...L].reverse().map(s=>`<path d="${xPath(s.v,X,Y)}" fill="none" stroke="${s.c}" stroke-width="${s.k?2:3.5}" stroke-linejoin="round"/>`).join('')}
-    ${lab(hi,Y(hi.v[n-1])-8)}${lo?lab(lo,at(lo,350-82)+17):''}
-    <text x="0" y="149" font-size="12.500" fill="${X_INK2}">15 Oct</text><text x="350" y="149" text-anchor="end" font-size="12.500" fill="${X_INK2}">${wsnLbl(se.oL)}</text></svg>`;
+    ${lab(hi,Y(hi.v[n-1])-8)}${lo?lab(lo,at(lo,W-82)+17):''}
+    <text x="0" y="149" font-size="12.5" fill="${X_INK2}">15 Oct</text><text x="${W}" y="149" text-anchor="end" font-size="12.5" fill="${X_INK2}">${wsnLbl(se.oL)}</text></svg>`;
 }
 // The gap in three exact steps: fleet × days each machine ran × acres on a running day. No remainder: the third is what is left.
 function xFall(se){
@@ -16101,7 +16110,7 @@ function xTodayHTML(X, mob){
   const head=se?xSeaHead(se,X):wait?'':`${fmt(X.ranN)} of ${fmt(tot)} machines ran ${X.day}.`;
   const [p1,p2]=se?xSeaSentences(se,X,mob):['',''];
   const pS=mob?'font-size:16.5px;margin-top:14px':'font-size:20px;line-height:1.5;margin-top:%px;max-width:34em';
-  const scopeNote=se&&X.fine?`<p class="sm" style="margin-top:14px;max-width:50em">The season is every company’s, ${X.A.st?`all of ${STATE_NAMES[X.A.st]}`:'Haryana and Punjab together'}: the seasons tab knows a state and nothing finer. ${mob?'Yesterday’s machines follow':'Yesterday and the teams below follow'} your choice, ${E(X.scope)}.</p>`:'';
+  const scopeNote=se&&X.fine?`<p class="sm" style="margin-top:14px;max-width:50em">These season figures are all of ${X.A.st?STATE_NAMES[X.A.st]:'Haryana and Punjab'}, every company: the seasons tab goes no finer than a state. ${mob?'Yesterday’s machines are':'Yesterday and the teams below are'} only your choice, ${E(X.scope)}.</p>`:'';
   const noSea=`<p class="s2" style="${pS.replace('%','26')}">${WSN.error?'Last season’s figures did not load, so there is nothing to compare with.':X.D<`${wsnCurYear()}-10-15`?'The season’s count starts on 15 October.':'The seasons tab has no figures for this day.'}</p>${WSN.error?`<button type="button" class="btn" data-act="wsnretry" style="margin-top:16px">Try again</button>`:''}`;
   const left = wait ? `<div role="status"><p class="s2" style="font-size:${mob?16:18}px">Loading this season and last…</p><div class="skel" style="height:${mob?34:58}px;width:90%;border-radius:6px;background:#e8edea;margin-top:16px"></div><div class="skel" style="height:${mob?34:58}px;width:64%;border-radius:6px;background:#e8edea;margin-top:10px"></div></div>`
     : `<h1 style="font-size:${mob?39:68}px;line-height:1.03">${E(head)}</h1>${se?`<p style="${pS.replace('%','26')}">${p1}</p>${p2?`<p style="${pS.replace('%','12')}">${p2}</p>`:''}${scopeNote}`:noSea}`;
@@ -16150,12 +16159,12 @@ const xCiKey = m => realTel(m.coMob)?String(m.coMob).replace(/\D/g,'').slice(-10
 function xQueue(X, mob){
   const lane=mob?(X_LT2[state.xLane]?state.xLane:'all'):(X_GD[state.xLane]&&state.xLane!=='ran'?state.xLane:'ask');
   const stop=[...X.G.ask,...X.G.staff,...X.G.fix], C={};
-  stop.forEach(m=>{ const k=xCiKey(m); (C[k]||(C[k]={ k, n:m.co||'No CI named', am:m.am, c:0 })).c++; });
+  stop.forEach(m=>{ const k=xCiKey(m); C[k]||(C[k]={ k, n:m.co||'No CI named', ms:[], c:0 }); C[k].ms.push(m); C[k].c++; });
   const cis=Object.values(C), dup={}; cis.forEach(c=>dup[c.n]=(dup[c.n]||0)+1); cis.sort((a,b)=>(a.k==='')-(b.k==='')||a.n.localeCompare(b.n));
   const ci=state.xCi!==''&&C[state.xCi==='-'?'':state.xCi]?state.xCi:'', inCi=m=>!ci||xCiKey(m)===(ci==='-'?'':ci);
   const cnt=k=>X.G[k].filter(inCi).length, techs=[...new Set(X.G.fix.map(m=>(xTicket(m)||{}).tech).filter(Boolean))].sort(), tech=lane==='fix'&&techs.includes(state.xTech)?state.xTech:'';
   const L=(lane==='all'?stop:X.G[lane]).filter(inCi).filter(m=>!tech||(xTicket(m)||{}).tech===tech).sort(xRank);
-  return { lane, L, cnt, ci, techs, tech, cis:cis.map(c=>[c.k||'-',`${c.n}${dup[c.n]>1&&c.am?`, with ${c.am}`:''} (${c.c})`]) };
+  return { lane, L, cnt, ci, techs, tech, cis:cis.map(c=>[c.k||'-',`${c.n}${dup[c.n]>1&&xWhere(c.ms,1)?`, ${xWhere(c.ms,1).split(' and ')[0]}`:''} (${c.c})`]) };
 }
 const xWorkTabs = mob => `<div role="tablist" aria-label="Work" style="display:flex;border-bottom:1px solid ${X_RULE};flex:none;${mob?'':'padding:0 max(var(--g,44px),calc((100% - 1320px)/2))'}" class="${mob?'pad':''}">${[['queue','Queue'],['did','Did it work']].map(([k,l])=>`<button type="button" role="tab" class="tab" id="x3t-${k}" data-act="x3-tab" data-k="${k}" aria-selected="${state.xTab===k}">${l}</button>`).join('')}</div>`;
 function xWorkHTML(X, mob){
@@ -16216,7 +16225,7 @@ function xDidHTML(X, mob){
   if(!n) return `<div class="${cls}" style="padding-top:34px;padding-bottom:40px"><h1 style="font-size:${mob?30:40}px;line-height:1.1">${X.n?`No machine was standing on ${xLong(d0)}.`:'No machines match.'}</h1></div>`;
   const by={}; S.forEach(m=>{ const k=xCiKey(m)||'-'; (by[k]||(by[k]={ n:m.co||'No CI named', a:[] })).a.push(m); });
   const all=Object.values(by).map(r=>({ n:r.n, s:r.a.length, b:bk(r.a,6) })), rows=all.filter(r=>r.s>=5).sort((a,b)=>b.b/b.s-a.b/a.s||b.s-a.s), R=state.xDidAll?rows:rows.slice(0,8), few=all.length-rows.length;
-  const w=mob?350:1060, H=mob?150:176, bw=mob?40:120, st=(w-bw)/6;
+  const w=mob?xPhoneW():1060, H=mob?150:176, bw=mob?Math.min(40,w/8.5):120, st=(w-bw)/6;
   const bars=[0,1,2,3,4,5,6].map(k=>{ const v=bk(S,k), h=v/n*H, x=k*st, base=H+4; return `<rect x="${x.toFixed(1)}" y="0" width="${bw}" height="${(base-2-h).toFixed(1)}" rx="3" fill="#e8edea"/><rect x="${x.toFixed(1)}" y="${(base-h).toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="3" fill="${X_TEAL}"/><text x="${(x+bw/2).toFixed(1)}" y="${(base-h-8).toFixed(1)}" font-size="${mob?14:17}" font-weight="700" text-anchor="middle" fill="${X_TEAL}">${v}</text><text x="${(x+bw/2).toFixed(1)}" y="${H+24}" font-size="${mob?12.5:14}" text-anchor="middle" fill="${X_INK2}">${mob?+wsimAdd(d0,k+1).slice(8):xShortD(wsimAdd(d0,k+1))}</text>`; }).join('');
   const inN=p>=.95?'nearly all of them':p>=.45&&p<=.55?'half of them':p>0&&p<.45?`1 in ${Math.round(1/p)}`:p>0?`${xPct(p)} of them`:'';
   // Tickets: what the technicians did over the same seven days.
@@ -16246,14 +16255,14 @@ function xSeasonParts(X, mob){
   const day=own?mc*ac:se.w/se.wN, E=ei<0?se.oL:oE[ei], EN=ei<0?xLong(se.date):X_ENDS[ei][2], left=E-se.oL, fin=se.now+day*left, lf=se.sm(se.s[1].ac,se.F,E), gap=lf-fin, need=left?(lf-se.now)/left:0;
   const lyM=left?se.sm(se.s[1].mc,se.oL+1,E)/left:0, who=X.A.st?STATE_NAMES[X.A.st]:'the season', v=xVerdict(fin,lf);
   const head = !left?`${xCap(who)} stands at ${fmt(se.now)} acres.`:`${own?`With ${fmt(mc)} machines a day at ${xOne(ac)} acres,`:'At this pace'} ${who} reaches ${fmt(fin)} acres by ${EN}${!lf?'.':v==='level'?', level with last season.':gap>0?`, ${fmt(gap)} short of last season.`:`, ${fmt(-gap)} past last season.`}`;
-  const sub = !left?'':(need>0&&gap>0?`Matching last season would take ${fmt(need)} acres every day from here. The last ${se.wN} days averaged ${fmt(se.w/se.wN)}.`:gap<=0?`That needs ${fmt(mc)} machines out every day, against ${fmt(mc0)} a day over the last ${se.wN}.`:'')
+  const sub = !left?'':(need>0&&gap>0?`Matching last season would take ${fmt(need)} acres every day from here. The last ${se.wN} days averaged ${fmt(se.w/se.wN)}.`:gap<=0?(mc===mc0?`That needs the pace of the last ${se.wN} days, ${fmt(mc0)} machines out a day, to hold to the end.`:`That needs ${fmt(mc)} machines out every day, against ${fmt(mc0)} a day over the last ${se.wN}.`):'')
     + (WSN.hasM&&lyM>0&&mc>1.3*lyM?` Only ${fmt(lyM)} machines a day ran over the same days last season, so holding ${fmt(mc)} is a stretch.`:'');
   // chart
-  const W=mob?350:900, R=mob?350:770, H=mob?230:430, yb=mob?204:400, yt=mob?14:16, n=E-se.F+1, cum=(a,f)=>{ let t=0; return Array.from({length:n},(_,i)=>(t+=f(a,se.F+i))); };
+  const W=mob?xPhoneW():900, R=mob?W:770, H=mob?230:430, yb=mob?204:400, yt=mob?14:16, n=E-se.F+1, cum=(a,f)=>{ let t=0; return Array.from({length:n},(_,i)=>(t+=f(a,se.F+i))); };
   const cl=cum(se.s[1].ac,(a,o)=>a[o]||0), ct=cum(se.s[0].ac,(a,o)=>o<=se.oL?a[o]||0:day), mx=Math.max(1,...cl,...ct)*1.06, X1=i=>n>1?i*R/(n-1):0, Y=q=>yb-q/mx*(yb-yt), nI=se.oL-se.F;
   let ey=[Y(fin)+4,Y(lf)+4]; if(Math.abs(ey[0]-ey[1])<40){ const up=ey[0]<=ey[1], g=(40-Math.abs(ey[0]-ey[1]))/2; ey=[ey[0]+(up?-g:g),ey[1]+(up?g:-g)]; } const lo=Math.max(...ey)-(yb-18); if(lo>0) ey=ey.map(q=>q-lo);
   const bnd=[]; for(let o=se.F;o<=E;o++){ const mm=WSN_MD[o].slice(0,2), b=bnd[bnd.length-1]; if(!b||b.mm!==mm) bnd.push({ mm, a:o, b:o }); else b.b=o; }
-  const nx=X1(nI), chart=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${E_(`Acres since 15 October: ${fmt(se.now)} by ${wsnLbl(se.oL)}, ${fmt(fin)} projected by ${EN}, against ${fmt(lf)} last season`)}" style="display:block">
+  const nx=X1(nI), chart=`<svg ${mob?'':'data-fit="900"'} viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${E_(`Acres since 15 October: ${fmt(se.now)} by ${wsnLbl(se.oL)}, ${fmt(fin)} projected by ${EN}, against ${fmt(lf)} last season`)}" style="display:block">
     ${xTicks(mx,mob?3:4).map(q=>`<line x1="0" x2="${R}" y1="${Y(q).toFixed(1)}" y2="${Y(q).toFixed(1)}" stroke="${X_RULE}"/><text x="0" y="${(Y(q)-5).toFixed(1)}" font-size="${mob?12.5:13}" fill="${X_INK2}">${fmt(q)}</text>`).join('')}<line x1="0" x2="${R}" y1="${yb}" y2="${yb}" stroke="${X_RULE}"/>
     ${bnd.map((b,j)=>j&&(b.a-se.F)*R/n<(mob?44:58)?'':`<text x="${X1(b.a-se.F).toFixed(1)}" y="${yb+(mob?18:22)}" font-size="${mob?12.5:13}" fill="${X_INK2}">${wsnLbl(b.a)}</text>`).join('')}
     ${left?`<line x1="${nx.toFixed(1)}" x2="${nx.toFixed(1)}" y1="${yt}" y2="${yb}" stroke="#9aa6a1" stroke-dasharray="3 5"/>${mob?'':`<text x="${(nx+7).toFixed(1)}" y="26" font-size="13" fill="${X_INK2}">${wsnLbl(se.oL)}, then projected</text>`}`:''}
@@ -16283,7 +16292,7 @@ function xSeasonHTML(X, mob){
     ${rng('x3Each','Acres each on a running day',xOne(P.ac),5,30,.1,P.ac,`${xOne(P.ac0)} over the last ${se.wN} days`)}
     <div><p style="font-weight:600;margin-bottom:8px">Season ends</p><span class="seg" role="group" aria-label="Season ends" style="background:#fff;${mob?'width:100%':''}">${X_ENDS.map((e,i)=>i<P.first?'':`<button type="button" id="x3e-${i}" data-act="x3-end" data-k="${i}" aria-pressed="${i===P.ei}">${e[1]}</button>`).join('')}</span></div>
     <button type="button" class="btn" data-act="x3-pace"${P.own?'':' disabled'} id="x3Pace" style="${P.own?'':'opacity:.55;cursor:default'}">Back to the last ${se.wN} days</button></div>`;
-  const scope=X.fine?`<p class="sm" style="margin-top:12px;max-width:52em">The season is every company’s, ${X.A.st?`all of ${STATE_NAMES[X.A.st]}`:'Haryana and Punjab together'}. The seasons tab knows a state and nothing finer, so the rest of your choice, ${E(X.scope)}, is not applied here.</p>`:'';
+  const scope=X.fine?`<p class="sm" style="margin-top:12px;max-width:52em">This page is all of ${X.A.st?STATE_NAMES[X.A.st]:'Haryana and Punjab'}, every company. The seasons tab goes no finer than a state, so the rest of your choice, ${E(X.scope)}, is not applied here.</p>`:'';
   const note=`<p class="sm" style="margin-top:18px">All programme machines in ${X.A.st?STATE_NAMES[X.A.st]:'Haryana and Punjab'}, Bayer included.${P.left?` Days after ${xLong(se.date)} use the numbers set above.`:''}</p>`;
   const head=`<div id="x3sHead" aria-live="polite">${xSeasonHead(P,mob)}</div>`;
   return mob ? `<div class="pad" style="padding-top:24px;padding-bottom:26px">${head}${scope}<div id="x3sChart" style="margin-top:20px">${P.chart}</div><div style="margin-top:24px">${wif}</div></div><div class="pad"><section class="sec"><h2 style="margin-bottom:14px">Month by month</h2><div id="x3sMon">${P.table}</div>${note}</section></div>`
@@ -16343,12 +16352,12 @@ function xTeamsHTML(X, mob){
   const more=all.length>lim.length?`<button type="button" class="btn" data-act="x3-tmore" style="margin-top:18px${mob?';width:100%':''}">Show ${Math.min(X_PAGE,all.length-lim.length)} more of ${fmt(all.length-lim.length)}</button>`:'';
   if(mob) return `<div class="pad" style="padding-top:24px;padding-bottom:28px"><h1 style="font-size:30px;line-height:1.1">${head}.</h1>${sub?`<p class="s2" style="margin-top:10px">${sub}</p>`:''}${ctl}
     <div style="margin-top:22px">${lim.map(t=>`<div style="border-top:1px solid ${X_RULE};padding:14px 0"><button type="button" ${btn(t)} style="display:block;width:100%"><span style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><span style="min-width:0"><strong style="font-size:17px">${nm(t)}</strong><span class="sm" style="display:block">${E(xTeamSub(t,by))}${onb(t)?`. ${onb(t)}`:''}</span></span><span style="flex:none;padding-top:9px;transform:rotate(${isO(t)?180:0}deg)">${X_ICO.down}</span></span>
-      <span class="fig3" style="margin-top:12px"><span><span class="xs">Last 7 days</span><b>${fmt(t.w)} ac</b></span><span><span class="xs">On the 7 before</span><b style="font-size:16px;line-height:1.4">${xDelta(t.w,t.p)}</b></span><span><span class="xs">Ran ${X.yd?'yesterday':xShortD(X.D)}</span><b>${t.ran} of ${t.a.length}</b></span></span>
-      <span class="sm" style="display:block;margin-top:8px">${fmt(t.ac)} acres this season. ${t.a.length>t.ran?`${xWait(t)}.`:''}${by==='ret'&&t.plan?` Booked ${fmt(t.booked)} of ${fmt(t.plan)} planned, ${xPct(t.booked/t.plan)}.`:''}${by==='fo'?` ${xPl(t.bk,'booking')} completed.`:''}</span></button>${isO(t)?`<div style="margin-top:8px">${(p=>p&&by!=='am'?xTel(p,t.a[0],'btn',`Call ${p.who}`,'width:100%;margin-bottom:6px'):p?xTel(p,t.a[0],'btn','Call AM','width:100%;margin-bottom:6px'):'')(callOf(t))}${mcs(t)}</div>`:''}</div>`).join('')}</div>${more}</div>`;
+      <span class="fig3" style="margin-top:12px"><span><span class="xs">Last 7 days</span><b>${fmt(t.w)} ac</b></span><span><span class="xs">Change</span><b style="font-size:16px;line-height:1.4">${xDelta(t.w,t.p)}</b></span><span><span class="xs">Ran ${X.yd?'yesterday':xShortD(X.D)}</span><b>${t.ran} of ${t.a.length}</b></span></span>
+      <span class="sm" style="display:block;margin-top:8px">${fmt(t.ac)} IoT acres this season. ${t.a.length>t.ran?`${xWait(t)}.`:''}${by==='ret'&&t.plan?` Booked ${fmt(t.booked)} of ${fmt(t.plan)} planned, ${xPct(t.booked/t.plan)}.`:''}${by==='fo'?` ${xPl(t.bk,'booking')} completed.`:''}</span></button>${isO(t)?`<div style="margin-top:8px">${(p=>p&&by!=='am'?xTel(p,t.a[0],'btn',`Call ${p.who}`,'width:100%;margin-bottom:6px'):p?xTel(p,t.a[0],'btn','Call AM','width:100%;margin-bottom:6px'):'')(callOf(t))}${mcs(t)}</div>`:''}</div>`).join('')}</div>${more}</div>`;
   const hd=(k,l,st,r)=>`<th scope="col" class="${r?'r':''}" style="${st||''}" aria-sort="${sk===k?(k==='n'?'ascending':'descending'):'none'}"><button type="button" id="x3h-${k}" data-act="x3-tsort" data-k="${k}" style="font-weight:${sk===k?700:600};color:${sk===k?X_INK:X_INK2};min-height:32px;text-align:${r?'right':'left'};white-space:nowrap">${l}${sk===k?' ↓':''}</button></th>`;
   const cols=8+(by==='ret'?1:0), row=(t,tot)=>`<tr class="${tot?'':'hit'}" ${tot?'':btn(t).replace(/aria-expanded="[^"]*"/,'')} style="${tot?`border-top:2px solid ${X_INK}`:''}"><td style="font-weight:700">${tot?'All together':`<button type="button" id="x3tr-${E(key(t)).replace(/\W/g,'_')}" ${btn(t)} style="font-weight:700;display:inline-flex;gap:9px;align-items:center"><span style="transform:rotate(${isO(t)?0:-90}deg);display:inline-flex">${X_ICO.down}</span>${nm(t)}</button>`}<div class="xs" style="font-weight:500${tot?'':';padding-left:20px'}">${tot?xPl(T.a.length,'machine'):E(xTeamSub(t,by))+(onb(t)?`. <strong style="color:${onb(t)==='Onboarded'?X_INK2:X_INK}">${onb(t)}</strong>`:'')+(by==='fo'&&t.bk?`, ${xPl(t.bk,'booking')} completed`:'')}</div></td><td class="r">${fmt(t.a.length)}</td><td class="spk">${xSpark(t.b)}</td><td class="r nw" style="font-weight:700">${fmt(t.w)} ac</td><td class="r nw" style="font-weight:600">${xDelta(t.w,t.p)}</td><td style="padding-left:22px"><div style="display:flex;align-items:center;gap:10px"><span style="width:76px;flex:none">${xMeter(t.ran/t.a.length)}</span><span class="nw">${t.ran} of ${t.a.length}</span></div></td><td class="s2">${xWait(t)}</td>${by==='ret'?`<td class="r nw">${t.plan?`${fmt(t.plan)} ac<div class="xs">${fmt(t.booked)} booked, ${xPct(t.booked/t.plan)}</div>`:'—'}</td>`:''}<td class="r nw" style="padding-right:0">${fmt(t.ac)} ac</td></tr>`;
   return `<div class="wrap" style="padding-top:44px;padding-bottom:44px"><h1 style="font-size:40px;line-height:1.1;max-width:24em">${head}.</h1>${sub?`<p class="s2" style="margin-top:10px;font-size:17px">${sub}</p>`:''}<div style="margin:24px 0 22px">${ctl}</div>
-    <table><thead><tr>${hd('n',X_BY.find(b=>b[0]===by)[1],'width:22%')}${hd('mc','Machines','',1)}<th scope="col" class="spk">Acres each day, last 14</th>${hd('w','Last 7 days','',1)}${hd('d','Against the 7 before','',1)}${hd('ran',`Ran ${X.day}`,'padding-left:22px')}${hd('wait','Waiting for a call')}${by==='ret'?hd('plan','Plan','',1):''}${hd('ac','Season','padding-right:0',1)}</tr></thead><tbody>
+    <table><thead><tr>${hd('n',X_BY.find(b=>b[0]===by)[1],'width:22%')}${hd('mc','Machines','',1)}<th scope="col" class="spk">Acres each day, last 14</th>${hd('w','Last 7 days','',1)}${hd('d','Against the 7 before','',1)}${hd('ran',`Ran ${X.day}`,'padding-left:22px')}${hd('wait','Waiting for a call')}${by==='ret'?hd('plan','Plan','',1):''}${hd('ac','Season IoT ac','padding-right:0',1)}</tr></thead><tbody>
     ${lim.map(t=>row(t)+(isO(t)?`<tr><td colspan="${cols+1}" style="border-top:0;padding:0 0 18px 20px"><div style="max-width:980px">${(p=>p?`<div style="margin:2px 0 6px">${xTel(p,t.a[0],'btn',E(`Call ${p.name}, ${p.who}`))}</div>`:'')(callOf(t))}${mcs(t)}</div></td></tr>`:'')).join('')}${row(T,true)}</tbody></table>${more}</div>`;
 }
 
@@ -16382,7 +16391,7 @@ function xMachListHTML(X, mob){
   const hd=(k,l,st,r)=>`<th scope="col" class="${r?'r':''}" style="${st||''}" aria-sort="${sk===k?(k==='mc'?'ascending':'descending'):'none'}"><button type="button" id="x3mh-${k}" data-act="x3-msort" data-k="${k}" style="font-weight:${sk===k?700:600};color:${sk===k?X_INK:X_INK2};min-height:32px;text-align:${r?'right':'left'}">${l}${sk===k?' ↓':''}</button></th>`;
   return `<div class="wrap" style="padding-top:40px;padding-bottom:44px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:30px"><h1 style="font-size:40px;line-height:1.1;max-width:20em">${head}.</h1>${xMvSeg()}</div>
     <div style="display:flex;gap:12px;align-items:center;margin:24px 0 22px;flex-wrap:wrap">${fil}<div style="flex:1;min-width:230px;max-width:360px">${search}</div><button type="button" class="btn" data-act="x3-csv" data-k="mach" style="margin-left:auto"${n?'':' disabled'}>Download</button></div>
-    ${none||`<table><thead><tr>${hd('mc','Machine','width:15%')}<th scope="col" style="width:21%">Retailer</th><th scope="col">Now</th><th scope="col">Last 14 days</th>${hd('day',X.yd?'Yesterday':xShortD(X.D),'',1)}${hd('week','Last 7 days','',1)}${hd('worth','Worth a day','',1)}${hd('last','Last ran','',1)}${hd('days','Days ran','',1)}${hd('season','Season','padding-right:0',1)}</tr></thead><tbody>
+    ${none||`<table><thead><tr>${hd('mc','Machine','width:15%')}<th scope="col" style="width:21%">Retailer</th><th scope="col">Now</th><th scope="col">Last 14 days</th>${hd('day',X.yd?'Yesterday':xShortD(X.D),'',1)}${hd('week','Last 7 days','',1)}${hd('worth','Worth a day','',1)}${hd('last','Last ran','',1)}${hd('days','Days ran','',1)}${hd('season','Season IoT ac','padding-right:0',1)}</tr></thead><tbody>
     ${sh.map(m=>{ const i=xi(m); return `<tr class="hit" data-act="wpmc" data-mc="${E(m.mc)}"><td><button type="button" data-act="wpmc" data-mc="${E(m.mc)}" style="font-weight:700">${E(m.mc)}</button><div class="xs">${E(m.territory)}, ${E(m.org)}</div></td><td><span style="overflow-wrap:anywhere">${E(m.party)}</span>${m.opName?`<div class="xs">${E(m.opName)}, operator</div>`:''}</td><td><strong style="color:${XC[i.s]}">${XL[i.s]}</strong><div class="xs">${E(i.s==='ran'?`${acF(i.w7)} ac in 7 days`:xLine(m,true))}</div></td><td>${xBars(i.b,126,26)}</td><td class="r nw">${i.y?acF(i.y):'—'}</td><td class="r nw">${i.w7?acF(i.w7):'—'}</td><td class="r nw">${i.rd?`≈${fmt(xWorth(m))}`:'—'}</td><td class="r nw">${last(i)}</td><td class="r">${i.rd}</td><td class="r nw" style="padding-right:0;font-weight:700">${acF(i.ac)} ac</td></tr>`; }).join('')}</tbody></table>`}${more}</div>`;
 }
 
@@ -16426,20 +16435,21 @@ function xMapFrame(M, X, mob){   // everything that changes with the map's day, 
 function xMapPrep(X, mob){
   const M=xMapData(X), md=state.xMapDay&&M.ix[state.xMapDay]!=null?state.xMapDay:''; M.i=md?M.ix[md]:M.days.length-1;
   // Label sizes are pixels × map units per pixel. The picture is as wide as its column and as tall as the screen allows.
-  const bw=mob?350:Math.max(360,Math.min(1320,window.innerWidth-88)-640-44), bh=mob?1e9:Math.max(470,window.innerHeight-330); M.h=mob?0:bh; M.vb=xMapView(M.act.map(o=>o.b)); M.u=Math.max(M.vb[2]/bw,M.vb[3]/bh); M.fam="'Schibsted Grotesk',system-ui,sans-serif";
+  const bw=mob?xPhoneW():Math.max(360,Math.min(1320,window.innerWidth-88)-640-44), bh=mob?1e9:Math.max(470,window.innerHeight-330); M.h=mob?0:bh; M.vb=xMapView(M.act.map(o=>o.b)); M.u=Math.max(M.vb[2]/bw,M.vb[3]/bh); M.fam="'Schibsted Grotesk',system-ui,sans-serif";
   const fs=mob?12.5:13, items=[...M.act].sort((a,b)=>b.a.length-a.a.length).map(o=>{ const [x,y]=WM.proj(o.b.c[0],o.b.c[1]); return { o, x, y, forms:[[[o.n,fs,600,'ink'],['8,888',fs,700,'val']],[['8,888',fs,700,'val']]] }; });
   M.P=[]; wcPlace(items,{ bounds:[M.vb[0],M.vb[1],M.vb[0]+M.vb[2],M.vb[1]+M.vb[3]], fam:M.fam, u:M.u, pad:1.5 }).forEach(p=>{ const it=items.find(q=>q.forms.includes(p.lines)); if(it) M.P.push({ ...p, o:it.o }); });
   _xMap=M; return M;
 }
 function xMapHTML(X, mob){
-  const cls=mob?'pad':'wrap', st=state.xMapBy==='stop';
+  const cls=mob?'pad':'wrap', st=state.xMapBy==='stop', near=mob&&state.xMapBy==='near';
   if(!wmGeo()) return `<div class="${cls}" style="padding-top:${mob?18:34}px;padding-bottom:40px">${xMvSeg()}<p class="s2" role="status" style="font-size:18px;margin:26px 0 18px">Loading the map…</p><div class="skel" style="height:${mob?320:480}px;border-radius:8px;background:#e8edea"></div></div>`;
-  const M=xMapPrep(X,mob), F=xMapFrame(M,X,mob), layer=xSegH('Show on the map',[['acres','Acres'],['stop','Stopped machines']],st?'stop':'acres','x3-layer');
+  const M=xMapPrep(X,mob), F=xMapFrame(M,X,mob), layer=xSegH('Show on the map',mob?[['acres','Acres'],['stop','Stopped'],['near','Near me']]:[['acres','Acres'],['stop','Stopped machines']],st?'stop':near?'near':'acres','x3-layer');
+  if(near) return `<div class="pad" style="padding-top:18px;padding-bottom:28px">${xMvSeg()}<div style="margin-top:12px">${layer}</div>${xNearHTML(X)}</div>`;
   const leg=(st?[...['fix','staff','ask'].filter(k=>!['fix','staff','ask'].includes(state.xF)||state.xF===k).map(k=>[XC[k],{ fix:'Ticket open', staff:'No operator', ask:'No reason known' }[k],'50%'])]:[[X_GRN[5],'Most acres that day','3px'],[X_GRN[2],'Some','3px'],[X_GRN[0],'None','3px']]).map(([c,t,r])=>`<span style="display:inline-flex;align-items:center;gap:7px;padding:2px 0"><span style="width:11px;height:11px;border-radius:${r};background:${c}"></span>${t}</span>`).join('');
   const legN=st?`<span>${wPingDead()?`Dots: last known place, ${xLong(wPingLast())}`:'Dots: last ping'}</span>`:'';
   const svg=`<svg viewBox="${M.vb.map(n=>n.toFixed(1)).join(' ')}" width="100%" ${mob?'':'height="100%"'} preserveAspectRatio="xMidYMid meet" role="group" aria-label="Haryana and Punjab, districts shaded by ${st?'machines standing still':'acres'}" id="x3mSvg" style="display:block">${F.svg}</svg>`;
   const ms=F.sel?[...F.sel.a].sort((a,b)=>(xi(a).s==='ran')-(xi(b).s==='ran')||xRank(a,b)):[], multi=new Set((F.sel?F.sel.a:[]).map(m=>m.territory)).size>1;
-  const cut=mob&&!state.xDistAll?ms.slice(0,12):ms, mach=cut.map(m=>{ const i=xi(m), p=xPeople(m).ci; return `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #e8edea">${xDot(i.s,10)}<button type="button" data-act="wpmc" data-mc="${E(m.mc)}" style="flex:1;min-width:0;min-height:40px"><span style="display:block;font-weight:600">${E(m.mc)}${multi?`<span class="s2" style="font-weight:500">, ${E(m.territory)}</span>`:''}</span><span class="xs" style="display:block">${E(i.s==='ran'?`${acF(i.y)} acres on ${xShortD(X.D)}`:xLine(m,true)+(i.s==='staff'?', no operator':i.s==='ask'?', no reason known':''))}</span></button>${i.s!=='ran'&&p?xTel(p,m,'btn',p.who==='CI'?'Call CI':`Call ${p.who}`):''}</div>`; }).join('');
+  const cut=mob&&!state.xDistAll?ms.slice(0,12):ms, mach=cut.map(m=>{ const i=xi(m), p=xPeople(m).ci; return `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #e8edea">${xDot(i.s,10)}<button type="button" data-act="wpmc" data-mc="${E(m.mc)}" style="flex:1;min-width:0;min-height:44px"><span style="display:block;font-weight:600">${E(m.mc)}${multi?`<span class="s2" style="font-weight:500">, ${E(m.territory)}</span>`:''}</span><span class="xs" style="display:block">${E(i.s==='ran'?`${acF(i.y)} acres on ${xShortD(X.D)}`:xLine(m,true)+(i.s==='staff'?', no operator':i.s==='ask'?', no reason known':''))}</span></button>${i.s!=='ran'&&p?xTel(p,m,'btn',p.who==='CI'?'Call CI':`Call ${p.who}`):''}</div>`; }).join('');
   const playT=_xPlay?'Pause':'Play', tl=`<div id="x3mTl" style="cursor:pointer"><svg viewBox="0 0 1000 56" width="100%" height="52" preserveAspectRatio="none" aria-hidden="true" style="display:block">${F.tl}</svg></div><input type="range" id="x3MapDay" min="0" max="${M.days.length-1}" value="${M.i}" aria-label="Day of the season" style="height:${mob?44:20}px;display:block">`;
   const offN=M.off?`<p class="xs" style="margin-top:10px">${xPl(M.off,'machine')} with no district on the sheet ${M.off===1?'is':'are'} not on the map.</p>`:'';
   if(mob) return `<div class="pad" style="padding-top:18px;padding-bottom:28px">${xMvSeg()}<h1 id="x3mHead" style="font-size:28px;line-height:1.12;margin-top:20px">${F.head}.</h1><p class="s2" id="x3mSub" style="margin-top:8px">${F.sub}</p><div style="margin:16px 0 12px">${layer}</div><div id="x3MapHost">${svg}</div><div class="xs" style="display:flex;gap:4px 16px;flex-wrap:wrap;margin-top:8px">${leg}${legN}</div>
@@ -16467,6 +16477,41 @@ function xMapPlay(){
   const b=document.getElementById('x3mPlay'); if(b) b.textContent='Pause';
 }
 
+/* ---- near me (phone): the stopped machines closest to where the reader is, and a round trip through the ones they tick ---- */
+const X_NEAR_N=8;
+function xNearFrom(X){   // the reader's own position when they gave it, else a district: the one with most machines standing
+  if(state.xMe) return { me:true, n:'you', at:[state.xMe.lon,state.xMe.lat] };
+  const D={}; [...X.G.fix,...X.G.staff,...X.G.ask].forEach(m=>{ if(m.territory===WRET_NO_TERR) return; const k=m.st+'|'+aliasTerr(m.st,m.territory).toLowerCase(); D[k]=(D[k]||0)+1; });
+  const B=WM.base.filter(b=>D[b.st+'|'+b.name.toLowerCase()]).map(b=>({ k:b.st+'|'+b.name.toLowerCase(), b, c:D[b.st+'|'+b.name.toLowerCase()] })).sort((a,b)=>b.c-a.c||a.b.name.localeCompare(b.b.name)), sel=B.find(o=>o.k===state.xNear)||B[0];
+  return sel ? { k:sel.k, n:sel.b.name, at:sel.b.c, B } : null;
+}
+function xNearHTML(X){
+  const F=xNearFrom(X); if(!F) return `<p class="s2" style="font-size:16px;margin-top:20px">Nothing in ${E(X.scope)} stood still ${X.day}.</p>`;
+  const all=[...X.G.fix,...X.G.staff,...X.G.ask].filter(m=>m.lat!=null&&m.lon!=null).map(m=>({ m, km:xKm(F.at,[m.lon,m.lat]) })).sort((a,b)=>a.km-b.km||a.m.mc.localeCompare(b.m.mc));
+  const L=all.slice(0,state.xNearLim), on=new Set(state.xRound||L.slice(0,3).map(q=>q.m.mc)), stops=L.filter(q=>on.has(q.m.mc));
+  // The round: always the nearest stop not yet visited, then home. Straight lines, and the page says so.
+  let at=F.at, len=0; const left=[...stops], path=[F.at]; while(left.length){ left.sort((a,b)=>xKm(at,[a.m.lon,a.m.lat])-xKm(at,[b.m.lon,b.m.lat])); const q=left.shift(), c=[q.m.lon,q.m.lat]; len+=xKm(at,c); path.push(c); at=c; } len+=stops.length?xKm(at,F.at):0; path.push(F.at);
+  const P=c=>WM.proj(c[0],c[1]), pts=[F.at,...L.map(q=>[q.m.lon,q.m.lat])].map(P), xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]), bw=xPhoneW(), bh=Math.round(bw*.77);
+  let x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys); const u=Math.max((x1-x0)/(bw-52),(y1-y0)/(bh-52),.12), cx=(x0+x1)/2, cy=(y0+y1)/2, vb=[cx-bw*u/2,cy-bh*u/2,bw*u,bh*u], n=v=>v.toFixed(2);
+  const inV=c=>c[0]>vb[0]+30*u&&c[0]<vb[0]+vb[2]-30*u&&c[1]>vb[1]+12*u&&c[1]<vb[1]+vb[3]-8*u;
+  const land=WM.base.map(b=>`<path d="${b.d}" fill="#eef3f1" stroke="#fff" stroke-width="${n(2*u)}" stroke-linejoin="round"/>`).join('');
+  const names=WM.base.map(b=>({ b, p:P(b.c) })).filter(o=>inV(o.p)).map(o=>`<text x="${n(o.p[0])}" y="${n(o.p[1]+22*u)}" text-anchor="middle" font-size="${n(13*u)}" font-weight="600" fill="${X_INK2}">${E(o.b.name)}</text>`).join('');
+  const line=stops.length?`<path d="M${path.map(c=>P(c).map(n).join(' ')).join('L')}" fill="none" stroke="${X_INK}" stroke-width="${n(2.4*u)}" stroke-dasharray="${n(2*u)} ${n(6*u)}" stroke-linecap="round"/>`:'';
+  const pins=L.map((q,i)=>({ q, i })).sort((a,b)=>(on.has(a.q.m.mc)-on.has(b.q.m.mc))||b.i-a.i).map(({q,i})=>{ const [x,y]=P([q.m.lon,q.m.lat]), o=on.has(q.m.mc), r=o?13:10.5; return `<g data-act="x3-stop" data-mc="${E(q.m.mc)}" style="cursor:pointer"><circle cx="${n(x)}" cy="${n(y)}" r="${n(22*u)}" fill="transparent"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(r*u)}" fill="${XC[xi(q.m).s]}" stroke="#fff" stroke-width="${n(2*u)}"/><text x="${n(x)}" y="${n(y+4.6*u)}" text-anchor="middle" font-size="${n(13*u)}" font-weight="700" fill="#fff">${i+1}</text></g>`; }).join('');
+  const [mx,my]=P(F.at), me=`<circle cx="${n(mx)}" cy="${n(my)}" r="${n(8*u)}" fill="${X_INK}" stroke="#fff" stroke-width="${n(3*u)}"/>`;
+  const when=wPingDead()?`Places are from ${xLong(wPingLast())}, so ring before you drive.`:'Places are each machine’s last ping.', gone=[...X.G.fix,...X.G.staff,...X.G.ask].length-all.length;
+  const geo=navigator.geolocation?`<button type="button" class="btn" data-act="x3-me"${state.xGeo==='ask'?' disabled':''} style="flex:1;min-width:0">${state.xGeo==='ask'?'Finding you…':F.me?'Find me again':'Use where I am'}</button>`:'';
+  const B=F.B||xNearFrom2(X);
+  return `<h1 style="font-size:28px;line-height:1.12;margin-top:20px" aria-live="polite">${stops.length?`${xPl(stops.length,'stop')}, about ${fmt(Math.max(1,Math.round(len)))}\u00a0km round trip.`:'Tick machines for a round trip.'}</h1>
+    <p class="s2" style="margin-top:8px">Stopped machines nearest to ${F.me?'you':E(F.n)}. ${when}</p>
+    <div style="display:flex;gap:10px;align-items:flex-end;margin:16px 0 14px"><div style="flex:1;min-width:0">${xSelH('x3Near','Start from',[...(F.me?[['me','Where I am']]:[]),...B.map(o=>[o.k,o.b.name])],F.me?'me':F.k)}</div>${geo}</div>
+    ${state.xGeo==='no'?`<p class="sm" role="status" style="color:${X_RED};margin-bottom:12px">The phone did not give your place. Pick a district instead.</p>`:''}
+    <div id="x3NearHost" style="border-radius:10px;overflow:hidden;background:#f8faf9"><svg viewBox="${vb.map(n).join(' ')}" width="100%" role="group" aria-label="Stopped machines near ${F.me?'you':E(F.n)}" style="display:block">${land}${names}${line}${me}${pins}</svg></div>
+    <div style="margin-top:6px">${L.map((q,i)=>{ const m=q.m, o=on.has(m.mc), s=xi(m).s; return `<div style="display:flex;gap:10px;align-items:center;border-bottom:1px solid ${X_RULE};padding:8px 0"><button type="button" role="checkbox" aria-checked="${o}" aria-label="${E(`${m.mc}, ${o?'on':'not on'} the round`)}" data-act="x3-stop" data-mc="${E(m.mc)}" style="width:44px;height:48px;display:flex;align-items:center;justify-content:center;flex:none;margin-left:-8px"><span style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:${o?XC[s]:'#fff'};color:${o?'#fff':XC[s]};box-shadow:inset 0 0 0 2px ${XC[s]}">${i+1}</span></button><button type="button" data-act="wpmc" data-mc="${E(m.mc)}" style="flex:1;min-width:0;min-height:48px;text-align:left"><span class="el" style="display:block;font-weight:700">${E(m.mc)}</span><span class="sm" style="display:block">${E(xLine(m,true)+(s==='staff'?', no operator':s==='ask'?', no reason known':''))}</span></button><a class="btn" href="${E(navHref({lat:m.lat,lon:m.lon}))}" target="_blank" rel="noopener" data-stop="1" aria-label="${E(`Directions to ${m.mc}, ${q.km.toFixed(1)} km`)}" style="padding:0 12px;flex:none">Go, ${q.km<20?q.km.toFixed(1):fmt(q.km)} km</a></div>`; }).join('')}</div>
+    ${all.length>L.length?`<button type="button" class="btn" data-act="x3-nearmore" style="width:100%;margin-top:14px">Show ${Math.min(X_NEAR_N,all.length-L.length)} more</button>`:''}
+    <p class="xs" style="margin-top:12px">Distances are straight lines, so the road is longer.${gone?` ${xPl(gone,'stopped machine')} ${gone===1?'has':'have'} no usable place on the sheet.`:''}</p>`;
+}
+const xNearFrom2 = X => { const me=state.xMe; state.xMe=null; const f=xNearFrom(X); state.xMe=me; return f?f.B:[]; };
 /* ---- moves: machines parked where almost nobody is spraying, and the nearest territory that is busy ---- */
 const X_QUIET=.2, X_BUSY=.4, X_MINT=5;
 const xKm = (a,b) => { const r=Math.PI/180, x=(b[0]-a[0])*r*Math.cos((a[1]+b[1])/2*r), y=(b[1]-a[1])*r; return Math.hypot(x,y)*6371; };
@@ -16486,7 +16531,7 @@ function xMovesHTML(X, mob){
   const {L,T}=xMoves(X), tot=xSum(L,m=>m.n), P=L.filter(m=>m.on), pn=xSum(P,m=>m.n), pg=xSum(P,m=>m.g);
   if(!L.length) return `<div class="${cls}" style="padding-top:${mob?18:34}px;padding-bottom:44px"><div style="display:flex;justify-content:flex-end">${xMvSeg()}</div><h1 style="font-size:${mob?28:40}px;line-height:1.1;margin-top:20px;max-width:20em">No move stands out ${X.yd?'today':'on this day'}.</h1><p class="s2" style="margin-top:12px;max-width:60ch;font-size:17px">A move is suggested when machines with an operator and no ticket stand in a territory where fewer than 1 in 5 ran in the last 3 days, and a busier territory, 2 in 5 or more, is near.</p></div>`;
   const head=`${fmt(tot)} machine${tot===1?' is':'s are'} parked where almost nobody is spraying`, sub=`Each has an operator and no open ticket. In ${L.length===1?'this territory':`these ${L.length} territories`} fewer than 1 machine in 5 ran in the last 3 days. The nearest busy territory is shown beside each one.`;
-  const vb=xMapView([...new Set(T.filter(t=>t.b).map(t=>t.b))]), u=mob?vb[2]/350:Math.max(vb[2]/600,vb[3]/Math.max(480,window.innerHeight-250)), fam="'Schibsted Grotesk',system-ui,sans-serif", sh={}; T.forEach(t=>{ if(t.b) sh[t.b.st+'|'+t.b.name]=Math.max(sh[t.b.st+'|'+t.b.name]||0,t.sh); });
+  const vb=xMapView([...new Set(T.filter(t=>t.b).map(t=>t.b))]), u=mob?vb[2]/xPhoneW():Math.max(vb[2]/600,vb[3]/Math.max(480,window.innerHeight-250)), fam="'Schibsted Grotesk',system-ui,sans-serif", sh={}; T.forEach(t=>{ if(t.b) sh[t.b.st+'|'+t.b.name]=Math.max(sh[t.b.st+'|'+t.b.name]||0,t.sh); });
   const c=b=>WM.proj(b.c[0],b.c[1]), shp=WM.base.map(b=>{ const s=sh[b.st+'|'+b.name]; return `<path d="${b.d}" fill="${s==null?X_OFF:s>=X_BUSY?'#62a5a0':s<X_QUIET?'#b0bac3':'#cfe3e0'}" stroke="#fff" stroke-width="${(1.4*u).toFixed(2)}"/>`; }).join('');
   const ln=L.map(m=>{ const [x,y]=c(m.q.b), [X1,Y1]=c(m.b.b), dx=X1-x, dy=Y1-y, mx=(x+X1)/2-dy*.16, my=(y+Y1)/2+dx*.16, tl=Math.hypot(X1-mx,Y1-my)||1, ux=(X1-mx)/tl, uy=(Y1-my)/tl, s=u, ex=X1-ux*6*s, ey=Y1-uy*6*s, w=(2+Math.min(6,m.n*.22))*s, a=9*s, pth=`M${x.toFixed(1)} ${y.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${(ex-ux*a).toFixed(1)} ${(ey-uy*a).toFixed(1)}`;
     return `<g opacity="${m.on?1:.32}"><path d="${pth}" fill="none" stroke="#fff" stroke-width="${(w+3*s).toFixed(1)}" stroke-linecap="round"/><path d="${pth}" fill="none" stroke="${X_INK}" stroke-width="${w.toFixed(1)}" stroke-linecap="round"/><path d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${(ex-ux*a*1.5-uy*a*.8).toFixed(1)} ${(ey-uy*a*1.5+ux*a*.8).toFixed(1)}L${(ex-ux*a*1.5+uy*a*.8).toFixed(1)} ${(ey-uy*a*1.5-ux*a*.8).toFixed(1)}Z" fill="${X_INK}"/></g>`; }).join('');
@@ -16505,10 +16550,13 @@ function xMovesHTML(X, mob){
 
 /* ================= what the five pages do when tapped, typed in or dragged ================= */
 function xFocusOpen(){ const f=document.querySelector('.x3 #x3Find')||document.querySelector('.x3 .drawer [data-autofocus], .x3 .pop button, .x3 .pop select'); if(f) try{ f.focus({preventScroll:true}); }catch(_){ } }
+// Closing an overlay puts the keyboard back on the control that opened it (render() rebuilds that control, so it is found again by id / machine).
+let _xFrom='';
+function xFocusBack(){ if(state.selected||state.sheet){ if(state.selected) _xFrom=`.x3 [data-act="wpmc"][data-mc="${state.selected.mc||state.selected}"]`; return; } const f=_xFrom&&(document.querySelector(_xFrom)||document.getElementById('x3bFind')); _xFrom=''; if(f&&document.activeElement===document.body) try{ f.focus({preventScroll:true}); }catch(_){ } }
 function x3Act(act, el){
   const k=el.dataset.k, top=()=>{ const m=document.getElementById('x3main'); if(m) m.scrollTop=0; };
   switch(act){
-    case 'x3-open': { const same=state.sheet===k; setState({ sheet:same?null:k, ...(k==='x3find'?{xFq:''}:{}) }); if(!same) xFocusOpen(); return true; }
+    case 'x3-open': { const same=state.sheet===k; _xFrom=el.id?'#'+el.id:''; setState({ sheet:same?null:k, ...(k==='x3find'?{xFq:''}:{}) }); if(!same) xFocusOpen(); return true; }
     case 'x3-day': setState({ wDay: el.dataset.d===WRET.ydayCal?'':el.dataset.d, sheet:null, xMapDay:'' }); return true;
     case 'x3-allscope': setState({ wtSt:gateCanSwitchStates()?'':state.wtSt, wtOrg:'ALL', wSh:'', wtTerr:'', wtTm:'', wtAm:'', wDep:'dep' }); return true;
     case 'x3-refresh': if(!WSN.loading) loadWsn(); loadData(); render(); return true;
@@ -16529,6 +16577,11 @@ function x3Act(act, el){
     case 'x3-mclear': setState(state.xQ?{ xQ:'' }:{ xF:'all' }); return true;
     case 'x3-layer': xMapStop(); setState({ xMapBy:k, ...(k==='stop'?{xMapDay:''}:{}) }); return true;
     case 'x3-dist': setState({ xDist:k, xDistAll:false }); return true;
+    case 'x3-stop': { const X=xCtx(), F=xNearFrom(X), mc=el.dataset.mc; let on=state.xRound;
+      if(!on) on=[...X.G.fix,...X.G.staff,...X.G.ask].filter(m=>m.lat!=null&&m.lon!=null).map(m=>({ mc:m.mc, km:xKm(F.at,[m.lon,m.lat]) })).sort((a,b)=>a.km-b.km||a.mc.localeCompare(b.mc)).slice(0,3).map(q=>q.mc);   // the three it started with
+      setState({ xRound:on.includes(mc)?on.filter(q=>q!==mc):[...on,mc] }); return true; }
+    case 'x3-nearmore': setState({ xNearLim:state.xNearLim+X_NEAR_N }); return true;
+    case 'x3-me': setState({ xGeo:'ask' }); navigator.geolocation.getCurrentPosition(p=>setState({ xGeo:'', xMe:{ lat:p.coords.latitude, lon:p.coords.longitude }, xRound:null, xNearLim:X_NEAR_N }), ()=>setState({ xGeo:'no' }), { timeout:15000, maximumAge:60000 }); return true;   // stays on the phone: nothing sends it anywhere
     case 'x3-distall': setState({ xDistAll:true }); return true;
     case 'x3-play': xMapPlay(); return true;
     case 'x3-move': setState({ xMvOff:{ ...state.xMvOff, [k]:!el.dataset.on } }); return true;
@@ -16558,6 +16611,7 @@ function x3Change(e){
   else if(id==='x3Ci') setState({ xCi:v, xSel:'', xLim:X_QPAGE });
   else if(id==='x3Tech') setState({ xTech:v, xSel:'', xLim:X_QPAGE });
   else if(id==='x3LaneSel') setState({ xLane:v, xSel:'', xTech:'' });
+  else if(id==='x3Near'){ if(v!=='me') setState({ xNear:v, xMe:null, xRound:null, xNearLim:X_NEAR_N, xGeo:'' }); }
   else if(id==='x3F') setState({ xF:v, xMLim:X_PAGE });
   else if(id==='x3MSort') setState({ xSort:v, xMLim:X_PAGE });
   else if(id==='x3By') setState({ xBy:v, xTeamLim:X_PAGE });
@@ -16578,6 +16632,9 @@ function x3Input(e){
 }
 // After every render: the season chart's hover line, and the timeline's bars as a target.
 function x3Wire(){
+  xFocusBack();
+  // A chart drawn wider than its column is scaled down; its words are scaled back up, so none goes under 12.5 px.
+  document.querySelectorAll('.x3 svg[data-fit]').forEach(s=>{ const k=+s.dataset.fit/(s.getBoundingClientRect().width||1); if(k>1.02) s.querySelectorAll('text').forEach(t=>t.setAttribute('font-size',(+t.getAttribute('font-size')*Math.min(k,1.5)).toFixed(2))); });
   // A popover opens under the button that opened it, and never past the page's right edge.
   const pop=document.querySelector('.x3 .pop'), tb=pop&&document.getElementById({ x3scope:'x3bScope', x3day:'x3bDay', x3find:'x3bFind' }[state.sheet]);
   if(tb){ const vw=pop.offsetParent?pop.offsetParent.clientWidth:window.innerWidth, r=tb.getBoundingClientRect(), edge=parseFloat(getComputedStyle(pop).right)||0; pop.style.right=Math.max(edge,vw-r.left-pop.offsetWidth)+'px'; }
