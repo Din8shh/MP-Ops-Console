@@ -448,6 +448,7 @@ const curProject = () => PROJECTS[(GATE.cur && GATE.cur.project) || 'kharif'];
 // A project with a `views` list sees only those. One without (Kharif) sees everything EXCEPT a view another project
 // claims as its `only` — so a project-specific page never surfaces in a programme it was not built for.
 const projectHidesView = v => { const P=curProject();
+  if(v==='w500' && w500Over()) return true;   // a dated goal leaves the menu and its address the day after its date
   return P.views ? !P.views.includes(v) : Object.values(PROJECTS).some(q=>q!==P && (q.only||[]).includes(v)); };
 // Phase-5 staging override (localhost ONLY): repoint the data source at a COPY sheet for multi-state testing
 // without ever committing a non-live id. Committed CONFIG always keeps the LIVE sheet, so nothing needs reverting
@@ -992,7 +993,18 @@ function wDepFieldHTML(mob, lab){
    (iotAll) — the cards and the Machines page alike; the Worked tile, acres and per-machine figures stay on acres sprayed.
    No ping in 2+ days (Dinesh 2026-11-12) sits between Operator not mapped and Other in BOTH: last ping 2 or more days before
    today (IST), or none. The sheet keeps only the latest ping, so it is always today's status, whatever day is picked. */
-const wPing2 = m => !m.lastPing || m.lastPing <= istDay(Date.now()-2*864e5);
+/* The ping feed can stop for EVERY machine at once: it did on 16 Nov 2026, and for five weeks the pages blamed 185 of the
+   287 machines that did not run on "no ping in 2+ days". When the newest ping on the whole sheet is itself 2+ days old, a
+   ping says nothing about one machine, so the ping bucket, the ping filters, the Live figures and the map's fading all
+   switch off (those machines read "No reason known") and the pages say when the feed stopped. It comes back by itself the
+   day pings do. `wPingLast()` = the newest ping on the sheet ('' while nothing is loaded). */
+let _wPingMemo = { ref:null, n:-1, v:'' };
+function wPingLast(){ const ms=WRET.machines||[];
+  if(_wPingMemo.ref!==ms || _wPingMemo.n!==ms.length) _wPingMemo={ ref:ms, n:ms.length, v:ms.reduce((a,m)=>m.lastPing&&m.lastPing>a?m.lastPing:a,'') };
+  return _wPingMemo.v; }
+const wPingDead = () => !!wPingLast() && wPingLast() <= istDay(Date.now()-2*864e5);
+const wPingNote = () => wPingDead() ? `Machine location stopped updating on ${wpDate(wPingLast())}` : '';
+const wPing2 = m => !wPingDead() && (!m.lastPing || m.lastPing <= istDay(Date.now()-2*864e5));
 const wNoOp = m => !(m.opName||m.opNum);
 // State head (SH) for the CSVs (Dinesh 2026-11-12: Punjab has two — Dushyant and Sudershan). The sheet types a role tag
 // after one name ("Dushyant Saxena SH"); it is dropped. Like CI / AM, SH arrives with the operator mapping, so a machine
@@ -1010,8 +1022,10 @@ function wNrSeason(m){
   if(m.iotAll>0) return ''; const d=WRET.yday;
   return wTkOpenEnd(m,d)?'maintNow':(m.tickets||[]).some(t=>t.open<=d)?'repaired':wNoOp(m)?'noop':wPing2(m)?'ping':'other';
 }
-const W_NR = { idle:[['maint','Maintenance'],['noop','Operator not mapped'],['ping','No ping in 2+ days'],['other','Other']],
-  never:[['maintNow','In maintenance now'],['repaired','Repaired, not run since'],['noop','Operator not mapped'],['ping','No ping in 2+ days'],['other','Other']] };
+// Read at render time: with the ping feed dead there is no ping bucket, and what is left has no reason on the sheet.
+const W_NR_END = () => wPingDead() ? [['other','No reason known']] : [['ping','No ping in 2+ days'],['other','No reason known']];
+const W_NR = { get idle(){ return [['maint','Maintenance'],['noop','Operator not mapped'],...W_NR_END()]; },
+  get never(){ return [['maintNow','In maintenance now'],['repaired','Repaired, not run since'],['noop','Operator not mapped'],...W_NR_END()]; } };
 /* Maintenance AGE (Dinesh 2026-11-12): how long a Didn't run machine in maintenance has been down. Days are counted
    from the OLDEST ticket's open date to the Day filter's day, both days included (opened that day = 1 day). Maintenance on
    the day (`maint`) reads the oldest ticket open at any point of the day; In maintenance now (`maintNow`) the oldest still
@@ -8990,7 +9004,7 @@ function wpMachineHTML(m, mob){
       ${stat('Acres '+wDayWord(),acF(m.acY),wpDate(WRET.yday))}
       ${wTeam() ? stat('Operator',m.opName||m.opNum?'Mapped':'Not mapped',m.opName||m.opNum?'':'no operator on the sheet') : stat('Scanned overall',acF(m.scAll),`${acF(m.scY)} ac ${wDayWord()}`)}
       ${stat('Days sprayed',fmt(days.length),last?'last on '+wpDate(last):'none yet')}
-      ${stat('Last ping',m.lastPing?wpDate(m.lastPing):'—',m.lastPing?(n=>n<=0?'today':n===1?'1 day ago':n+' days ago')(Math.round((Date.parse(istDay(Date.now()))-Date.parse(m.lastPing))/864e5)):'no ping on the sheet')}
+      ${stat('Last ping',m.lastPing?wpDate(m.lastPing):'—',m.lastPing?(n=>n<=0?'today':n===1?'1 day ago':n+' days ago')(Math.round((Date.parse(istDay(Date.now()))-Date.parse(m.lastPing))/864e5))+(wPingDead()?` · the feed stopped on ${wpDate(wPingLast())}`:''):'no ping on the sheet')}
       ${wSwal() ? stat('Breakdown',wTeamBrk(m)?E(wBrkLbl(m.brkDays[WRET.yday])):'None',wpDate(WRET.yday))
         : wTeam() ? stat('Handover',wStageWord(m),wDayOn()?'today':'')+stat('Breakdown',m.stage!=='dep'?'—':m.brk?E(wBrkLbl(m.brkDays[WRET.yday])):'None',m.stage!=='dep'?'not deployed yet':wpDate(WRET.yday))
         : stat('IoT acres overall',acF(m.iotAll),`${acF(m.iotY)} ac ${wDayWord()}`)+stat('Breakdown',m.brk?`<span style="color:${W2.brkD}">! Open</span>`:'None',`at the end of ${wpDate(WRET.yday)}`)}
@@ -9104,7 +9118,7 @@ const wtDayShort = () => wIsYday() ? 'y’day' : wpDate(WRET.yday);
 function wtRanCell(r){ const g=`font-size:12.5px;color:${W2.ink2}`;
   return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap"><span><b style="font-weight:600">${fmt(r.ranY)}</b><span style="${g}"> ${wtDayShort()}</span></span><span>${fmt(r.ranAll)}<span style="${g}"> overall</span></span></div>`; }
 function wtLiveCell(r){
-  return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap"><span style="color:${W2.actD}"><b style="font-weight:600">${fmt(r.live)}</b> live</span><span style="color:${r.brk?W2.brkD:W2.ink2}">${r.brk?`<b style="font-weight:600">${fmt(r.brk)}</b>`:'0'} breakdown</span></div>`; }
+  return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap">${wPingDead()?'':`<span style="color:${W2.actD}"><b style="font-weight:600">${fmt(r.live)}</b> live</span>`}<span style="color:${r.brk?W2.brkD:W2.ink2}">${r.brk?`<b style="font-weight:600">${fmt(r.brk)}</b>`:'0'} breakdown</span></div>`; }
 function wtMcRanCell(m){ const ran=m.acY>0;
   return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:13px;white-space:nowrap"><span style="color:${ran?W2.actD:W2.ink2}">${ran?'✓ Ran':'Idle'} ${wtDayShort()}</span><span style="color:${W2.ink2}">${wtAc(m)>0?'has run':'not run yet'}</span></div>`; }
 // Phone: operators mapped as a labelled bar under a row's figures.
@@ -9112,7 +9126,7 @@ function mOpBar(r){
   return `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px"><span style="color:${W2.ink2}">Operator mapped</span><span style="font-variant-numeric:tabular-nums;font-weight:600">${fmt(r.op)}<span style="font-weight:400;color:${W2.ink2}"> of ${fmt(r.n)}</span></span></div>`
     + `<span style="display:block;height:4px;border-radius:2px;background:${W2.line2};overflow:hidden"><span style="display:block;height:100%;width:${r.n?Math.round(100*r.op/r.n):0}%;min-width:${r.op>0?3:0}px;background:#1A9E80;border-radius:2px"></span></span></div>`; }
 function wtMcLiveCell(m){
-  return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:13px;white-space:nowrap"><span style="color:${wtLive(m)?W2.actD:W2.ink2}">${wtLive(m)?'● Live':m.lastPing?'Ping '+wpDate(m.lastPing):'No ping'}</span>${m.brk?`<span style="color:${W2.brkD};font-weight:600" title="${E(wBrkLbl(m.brkDays[WRET.yday]))}">Breakdown</span>`:''}</div>`; }
+  return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:13px;white-space:nowrap"><span style="color:${wtLive(m)?W2.actD:W2.ink2}">${wtLive(m)?'● Live':wPingDead()?'':m.lastPing?'Ping '+wpDate(m.lastPing):'No ping'}</span>${m.brk?`<span style="color:${W2.brkD};font-weight:600" title="${E(wBrkLbl(m.brkDays[WRET.yday]))}">Breakdown</span>`:''}</div>`; }
 function wtDays(from){   // the trend axis: first sheet date (or `from`) → yesterday (or the last data day, if the sheet stopped earlier)
   const a=from||(WRET.log&&WRET.log.firstDate), b=WRET.yday; if(!a||!b||a>b) return [];
   const out=[]; for(let t=Date.parse(a+'T00:00:00Z'), e=Date.parse(b+'T00:00:00Z'); t<=e; t+=864e5) out.push(new Date(t).toISOString().slice(0,10));
@@ -9315,7 +9329,7 @@ function wterrBodyHTML(mob){
           <div style="display:flex;flex-direction:column;gap:6px">
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span><span style="${w2num(22)}">${acF(r.acAll)}</span> <span style="font-size:13.5px;color:${W2.ink2}">${wPlanF(r.plan,r.list)==='—'?'ac · no plan (Bayer)':`of ${fmt(r.plan)} ac plan`}</span></span><span style="${w2num(14)}">${pctF(r.pct)}</span></div>
             ${meter(r.pct,'',W2.act)}</div>
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px">${stat(acF(r.acY),'ac '+wDayWord())}${stat(fmt(r.ranY),'ran '+wDayWord())}${stat(fmt(r.ranAll),'ran overall')}${stat(acF(r.scAll),'ac scanned')}${stat(fmt(r.live),'live')}${stat(`<span style="color:${r.brk?W2.brkD:'inherit'}">${fmt(r.brk)}</span>`,'breakdown')}</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px">${stat(acF(r.acY),'ac '+wDayWord())}${stat(fmt(r.ranY),'ran '+wDayWord())}${stat(fmt(r.ranAll),'ran overall')}${stat(acF(r.scAll),'ac scanned')}${wPingDead()?'':stat(fmt(r.live),'live')}${stat(`<span style="color:${r.brk?W2.brkD:'inherit'}">${fmt(r.brk)}</span>`,'breakdown')}</div>
           ${mOpBar(r)}
           <div style="display:flex;align-items:flex-end;gap:10px">${wtSpark(r.series,A.days,'')}<span style="flex-shrink:0;white-space:nowrap;font-size:12.5px;color:${W2.ink2}">last ${Math.min(WT_SPARK,A.days.length)} days</span></div>
           <div style="border-top:1px solid ${W2.line2}">${r.tms.length?r.tms.map((p,i)=>tmRow(p,i===r.tms.length-1)).join(''):`<div style="font-size:13px;color:${W2.ink2};padding:12px 0">No TM on the sheet</div>`}</div>
@@ -9328,7 +9342,7 @@ function wterrBodyHTML(mob){
     const cols='minmax(220px,1.7fr) 74px 90px 124px 86px 96px 112px 84px 130px 136px';
     const hd=B.th('wtsort',A.sort);
     const head=`<div style="display:grid;grid-template-columns:${cols};gap:14px;padding:10px 22px;background:${W2.head};border-bottom:1px solid ${W2.line2};font-size:12px;font-weight:600;color:${W2.ink2};position:sticky;top:0;z-index:1">
-      ${hd('name','Territory · TM')}${hd('n','Machines',1)}${hd('plan','Plan ac',1)}${hd('acAll','Overall ac',1)}${hd('acY',wDayHead(),1)}${hd('ranY','Machines ran',1)}${hd('live','Live · breakdown',1)}${hd('scAll','Scanned',1)}${hd('opPct','Operator mapped',1)}${hd('',`Last ${Math.min(WT_SPARK,A.days.length)} days`)}</div>`;
+      ${hd('name','Territory · TM')}${hd('n','Machines',1)}${hd('plan','Plan ac',1)}${hd('acAll','Overall ac',1)}${hd('acY',wDayHead(),1)}${hd('ranY','Machines ran',1)}${hd('live',wPingDead()?'Breakdown':'Live · breakdown',1)}${hd('scAll','Scanned',1)}${hd('opPct','Operator mapped',1)}${hd('',`Last ${Math.min(WT_SPARK,A.days.length)} days`)}</div>`;
     const numC=(v,b)=>`<span style="text-align:right;font-variant-numeric:tabular-nums${b?';font-weight:600':''}">${v}</span>`;
     const sprayC=(v,p)=>`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span style="font-variant-numeric:tabular-nums"><b style="font-weight:600">${acF(v)}</b><span style="font-size:12.5px;color:${W2.ink2}"> · ${pctF(p)}</span></span>${meter(p,'100%',W2.act)}</div>`;
     const opC=(k,nn)=>`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span style="font-variant-numeric:tabular-nums;font-weight:500">${fmt(k)}<span style="color:${W2.ink2};font-weight:400"> of ${fmt(nn)}</span></span>${meter(nn?100*k/nn:null,'100%','#1A9E80')}</div>`;
@@ -9394,7 +9408,7 @@ function wtStripHTML(A, mob, stale, cardOnly){
     ...(wDepAdmin()?[]:[{ label:'Idle', val:fmt(idle), sub:'did not run', tone:'Idle' }]),   // the admin reads it, broken up, in the Didn't run cards
     { label:'Territories sprayed', val:fmt(A.nSprayedY), unit:`of ${fmt(A.nNamed)}`, tone:'Operators' },
     { label:'Operators mapped'+(past?' today':''), val:fmt(A.op), unit:`of ${fmt(A.n)}`, tone:'Operators' },
-    ...(past?[]:[{ label:`Pinged since ${day}`, val:fmt(A.pinged), tone:'Operators' }]),
+    ...(past||wPingDead()?[]:[{ label:`Pinged since ${day}`, val:fmt(A.pinged), tone:'Operators' }]),
   ];
   const tone = k => k.warn ? w2tone('Idle') : w2tone(k.tone);
   const tileHTML = (k, sz) => { const t = tone(k);
@@ -9406,7 +9420,10 @@ function wtStripHTML(A, mob, stale, cardOnly){
   const box = k => { const t = tone(k); return `background:${t.bg};border:1px solid ${t.bd};`; };
   const head = (title, note) => `<div style="display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;margin-bottom:8px"><span style="font-size:14px;font-weight:600;color:${W2.ink}">${title}</span>${note?`<span style="font-size:12.5px;color:${W2.ink2}">${note}</span>`:''}</div>`;
   const group = (title, note, inner) => `<section aria-label="${E(title)}" style="min-width:0">${head(title,note)}${inner}</section>`;
-  const machinesNote = `${fmt(A.n)} ${!wDepAdmin()?'on the sheet':wDepAll()?'on the sheet (all)':'deployed'} · ${day}`;
+  const machinesNote = `${fmt(A.n)} ${!wDepAdmin()?'on the sheet':wDepAll()?'on the sheet (all)':'deployed'} · ${day}${wDepAdmin()&&wPingDead()?` · <span style="color:${W2.brkD}">${wPingNote()}, so nobody can tell from here which machines are switched on</span>`:''}`;
+  // Four pages once showed four season totals with nothing to tell them apart. This one says whose acres and since when;
+  // the season's headline total (every programme machine) is the Cumulative page's.
+  const acresNote = !wDepAdmin() ? '' : `${E((W_ORGS.find(([k])=>k===A.org)||W_ORGS[0])[1])} · ${wDepAll()?'all':'deployed'} machines · since ${wpDate((A.days&&A.days[0])||(WRET.log&&WRET.log.firstDate)||'')}`;
   // ── The acres piece. Numbers line up in the same two columns in every card, so a row reads straight across to its heading.
   const toneAc = stale ? w2tone('Idle') : w2tone('Acres'), toneSc = w2tone('Scan'), toneIo = w2tone('IoT');
   const rowCols = 'display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:8px;align-items:baseline';
@@ -9457,14 +9474,14 @@ function wtStripHTML(A, mob, stale, cardOnly){
       return `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${list.map((k,i)=>`<div style="${k.wide||(i===list.length-1&&paired%2)?'grid-column:1/-1;':''}${box(k)}border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0">${tileHTML(k,22)}</div>`).join('')}</div>`; };
     return `<div style="display:flex;flex-direction:column;gap:14px">
         ${group('Machines',machinesNote,grid(machines)+wNrCardsHTML(A,mob))}
-        ${group('Acres','',`<div style="display:flex;flex-direction:column;gap:8px">${acresCards.join('')}</div>`)}
+        ${group('Acres',acresNote,`<div style="display:flex;flex-direction:column;gap:8px">${acresCards.join('')}</div>`)}
       </div>${wNrByHTML(A, mob)}${wNoIotHTML(A, mob)}`;
   }
   // Desktop: a row for Machines, the three acres cards under it. Geometry: .wtGroups in the stylesheet.
   const grid = (list, cls='') => `<div class="wtGrid ${cls}" style="--n:${list.length}">${list.map(k=>`<div style="${box(k)}border-radius:14px;box-shadow:${W2.shadow};padding:12px 14px;display:flex;flex-direction:column;gap:5px;min-width:0">${tileHTML(k,24)}</div>`).join('')}</div>`;
   return `<div class="wtGroups">
       ${group('Machines',machinesNote,grid(machines)+wNrCardsHTML(A,mob))}
-      ${group('Acres','',`<div class="wtAcres">${acresCards.join('')}</div>`)}
+      ${group('Acres',acresNote,`<div class="wtAcres">${acresCards.join('')}</div>`)}
     </div>${wNrByHTML(A, mob)}${wNoIotHTML(A, mob)}`;
 }
 // Sprayed but NO IoT acres (Dinesh 2026-11-04, admin only): machines whose reported acres on the picked day are above
@@ -9719,7 +9736,7 @@ function wamBodyHTML(mob){
           <div style="display:flex;flex-direction:column;gap:6px">
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span><span style="${w2num(22)}">${acF(r.acAll)}</span> <span style="font-size:13.5px;color:${W2.ink2}">${wPlanF(r.plan,r.list)==='—'?'ac · no plan (Bayer)':`of ${fmt(r.plan)} ac plan`}</span></span><span style="${w2num(14)}">${pctF(r.pct)}</span></div>
             ${meter(r.pct,'',W2.act)}</div>
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px">${stat(acF(r.acY),'ac '+wDayWord())}${stat(ranTxt(r),'ran '+wDayWord())}${stat(fmt(r.ranAll),'ran overall')}${stat(acF(r.scAll),'ac scanned')}${stat(fmt(r.live),'live')}${stat(`<span style="color:${r.brk?W2.brkD:'inherit'}">${fmt(r.brk)}</span>`,'breakdown')}</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px">${stat(acF(r.acY),'ac '+wDayWord())}${stat(ranTxt(r),'ran '+wDayWord())}${stat(fmt(r.ranAll),'ran overall')}${stat(acF(r.scAll),'ac scanned')}${wPingDead()?'':stat(fmt(r.live),'live')}${stat(`<span style="color:${r.brk?W2.brkD:'inherit'}">${fmt(r.brk)}</span>`,'breakdown')}</div>
           ${mOpBar(r)}
           <div style="display:flex;align-items:flex-end;gap:10px">${wtSpark(r.series,W.days,'')}<span style="flex-shrink:0;white-space:nowrap;font-size:12.5px;color:${W2.ink2}">last ${Math.min(WT_SPARK,W.days.length)} days</span></div>
           ${toggle(r.key,open,r.none?`${r.n} machines by territory`:subN(r))}
@@ -9730,7 +9747,7 @@ function wamBodyHTML(mob){
     const cols='minmax(190px,1.6fr) 40px 66px 76px 116px 76px 96px 112px 116px 70px 100px';
     const hd=B.th('wamsort',W.sort);
     const head=`<div style="display:grid;grid-template-columns:${cols};gap:12px;padding:10px 18px;background:${W2.head};border-bottom:1px solid ${W2.line2};font-size:12px;font-weight:600;color:${W2.ink2};position:sticky;top:0;z-index:1">
-      ${hd('name','Area manager · CI')}${hd('','CIs',1)}${hd('n','Machines',1)}${hd('plan','Plan ac',1)}${hd('acAll','Overall ac',1)}${hd('acY',wDayHead(),1)}${hd('ranPct','Machines ran',1)}${hd('live','Live · breakdown',1)}${hd('opPct','Operator mapped',1)}${hd('scAll','Scanned',1)}${hd('',`Last ${Math.min(WT_SPARK,W.days.length)} days`)}</div>`;
+      ${hd('name','Area manager · CI')}${hd('','CIs',1)}${hd('n','Machines',1)}${hd('plan','Plan ac',1)}${hd('acAll','Overall ac',1)}${hd('acY',wDayHead(),1)}${hd('ranPct','Machines ran',1)}${hd('live',wPingDead()?'Breakdown':'Live · breakdown',1)}${hd('opPct','Operator mapped',1)}${hd('scAll','Scanned',1)}${hd('',`Last ${Math.min(WT_SPARK,W.days.length)} days`)}</div>`;
     const numC=(v,b)=>`<span style="text-align:right;font-variant-numeric:tabular-nums${b?';font-weight:600':''}">${v}</span>`;
     const sprayC=(v,p)=>`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span style="font-variant-numeric:tabular-nums"><b style="font-weight:600">${acF(v)}</b><span style="font-size:12.5px;color:${W2.ink2}"> · ${pctF(p)}</span></span>${meter(p,'100%',W2.act)}</div>`;
     const opC=r=>`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span style="font-variant-numeric:tabular-nums;font-weight:500">${fmt(r.op)}<span style="color:${W2.ink2};font-weight:400"> of ${fmt(r.n)}</span></span>${meter(r.opPct,'100%','#1A9E80')}</div>`;
@@ -10179,7 +10196,7 @@ function wTeamCSV(){
    · Geometry: states/HR + states/PB mapdata, loaded through GEO_LOADERS. It sets the shared W/H (mapK and the
      pan/zoom engine read them) — safe because the Kharif map never runs in the same page load as a Wheat one. */
 const WM = { proj:null, base:null, W:0, H:0, sig:null, pinned:null };
-const wmStale = m => !m.lastPing || m.lastPing <= istDay(Date.now()-3*864e5);
+const wmStale = m => !wPingDead() && (!m.lastPing || m.lastPing <= istDay(Date.now()-3*864e5));
 function wmGeo(){
   if(WM.base) return true;
   const hr=GEO_CACHE.HR, pb=GEO_CACHE.PB;
@@ -10207,7 +10224,7 @@ const wmTone = m => m.iotY>0 ? 'y' : m.iotAll>0 ? 's' : 'n';
 const WM_TEST = { all:()=>true, y:m=>wmTone(m)==='y', s:m=>wmTone(m)==='s', n:m=>wmTone(m)==='n',
   brk:m=>wTeam() ? wTeamBrk(m) : !!m.brk,
   noop:m=>!(m.opNum||m.opName), stale:wmStale, noiot:m=>wNoIot(m) };
-const wmShowOpts = () => wTeam() ? WM_SHOW.filter(([k])=>k!=='noiot'&&k!=='stale') : WM_SHOW;
+const wmShowOpts = () => WM_SHOW.filter(([k])=>!(k==='stale' && (wTeam()||wPingDead())) && !(k==='noiot' && wTeam()));
 const wmShowKey = () => WM_TEST[state.wmShow] && wmShowOpts().some(([k])=>k===state.wmShow) ? state.wmShow : 'all';
 // The pin map (Dinesh 2026-11-05): admin and every team login — SWAL first, the UPL ones the same day.
 const wmPins = () => isAdmin() || wTeam();
@@ -10371,7 +10388,11 @@ function wcumBodyHTML(mob){
   const dayTot=daily.map(d=>{ let a=0; for(let o=from;o<=Math.min(to,edge);o++) a+=d[o]||0; return a; });
   // ── Acres per machine: this season and last, on the same dates (the badge's day), acres from the snake tab.
   const sts = st==='ALL' ? ['HR','PB'] : [st], prevS=seasons[cur-1];
-  const mcCur = WRET.loaded ? WRET.machines.filter(m=>m.org!=='Bayer' && sts.includes(m.st) && wDepOk(m)).length : null;
+  // This season's fleet = EVERY programme machine in the state, Bayer's included, whatever the Deployed control says: the
+  // snake tab's acres are every machine's, and last season's 634 is a whole fleet too. It used to divide by the deployed
+  // UPL + SWAL machines alone (343 of 423 on 24 Dec 2026), which read 378 acres a machine and "ahead" where the Simulator,
+  // dividing the same fleet's acres by the fleet, read "behind". Now the two agree.
+  const mcCur = WRET.loaded ? WRET.machines.filter(m=>sts.includes(m.st)).length : null;
   const mcPrev = WSN_MCN[prevS.y] ? sts.reduce((a,k)=>a+(WSN_MCN[prevS.y][k]||0),0) : null;
   const pm = (ac,n) => ac!=null && n ? ac/n : null;
   const perCur = pm(at(cur), mcCur), perPrev = pm(at(cur-1), mcPrev);
@@ -10385,7 +10406,7 @@ function wcumBodyHTML(mob){
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:${mob?16:17}px;font-weight:600">Acres per machine · ${E(stName)}</span><span style="font-size:13px;color:${W2.ink2}">${wsnLbl(from)} – ${wsnLbl(edge)} in both seasons</span></div>
       ${apmDiff?`<div style="margin-top:10px">${apmDiff}</div>`:''}
       <div style="display:flex;${mob?'flex-direction:column':''};gap:${mob?10:14}px;margin-top:12px">
-        ${apmTile(seasons[cur], perCur, at(cur), mcCur, wDepAll()?'machines on the Main sheet':'deployed machines on the Main sheet')}
+        ${apmTile(seasons[cur], perCur, at(cur), mcCur, (b=>b?`Bayer’s ${fmt(b)} included`:'every machine on the Main sheet')(WRET.machines.filter(m=>sts.includes(m.st)&&m.org==='Bayer').length))}
         ${apmTile(prevS, perPrev, at(cur-1), mcPrev, mcPrev==null?'no machine count for this season':st==='ALL'?'Haryana 320 + Punjab 314':'')}</div></div>`, `margin-top:${mob?12:16}px`);
   const rpmCard = curHas ? wsnRpmCardHTML(mob, B, st, stName, seasons, daily, from, to, edge, lastOff, tipBox) : '';
   const mcnCard = curHas ? wsnMcnCardHTML(mob, B, st, stName, seasons, daily, from, to, edge, lastOff, tipBox) : '';
@@ -10724,7 +10745,7 @@ function w250Agg(){
     return n ? { n, util: possS?100*ranS/possS:null, pace: ranS?sum(x=>x.i.v)/ranS:null, brk: sum(x=>x.i.brkD)/n, idle: sum(x=>x.i.idleD)/n,
       late: med(arr.filter(x=>x.i.lateBy!=null).map(x=>x.i.lateBy)), op: 100*arr.filter(x=>!wNoOp(x.m)).length/n, ping: 100*arr.filter(x=>!wPing2(x.m)).length/n } : null; };
   // By-date projection (optional): days left AFTER the data day; a machine keeps its season rate (acres per possible day).
-  const dl = /^\d{4}-\d{2}-\d{2}$/.test(S.w250Dl||'') ? S.w250Dl : '';
+  const dl = /^\d{4}-\d{2}-\d{2}$/.test(S.w250Dl||'') && S.w250Dl >= istDay(Date.now()) ? S.w250Dl : '';   // a by-date that has passed is no target
   const left = dl && D && dl>D ? wtkDayN(D, dl) : 0;
   const proj = left ? (() => { const r={ track:0, risk:0, off:0 };
     under.forEach(x=>{ const p=x.i.v + x.i.rate*left; x.pj = { p, need: x.i.go/left, st: p>=T?'track':p>=0.8*T?'risk':'off' }; r[x.pj.st]++; }); return r; })() : null;
@@ -11201,6 +11222,8 @@ function wsimLive(el){
      on the lists. Proof: machines that were on a list the day before (not at 500, no IoT acres) and ran on the day.
    Reads the shared wt* scope (Day · State · Company · State head · Territory · TM · AM). Wheat admin only. */
 const W500 = { T:500, by:'2026-12-05' };
+// Past its date the page can only count machines against a day that is gone, so it retires itself (projectHidesView).
+function w500Over(){ return istDay(Date.now()) > W500.by; }
 const W500_ST = { done:['Reached 500','#127A33'], track:['On pace','#3B6EA8'], close:['Close call','#B7791F'], off:['Behind pace','#8A94A0'] };
 const W500_LISTS = [
   ['fix','Fix it','Breakdown ticket open','the technician closes the ticket and the machine runs'],
@@ -11761,7 +11784,8 @@ function wbdCSV(){
    opens the shared machine panel, which for the admin also carries the last 14 days, scanned by product and crop, and
    the breakdown tickets (wpMcExtraHTML). Status on a line is word + mark + colour: ! Breakdown > ✓ Ran > ○ Didn't run. */
 const WMC_PAGE = 60;
-const WMC_SHOW = [['all','All'],['ran','Ran'],['idle','Didn’t run'],['never','Didn’t run till now'],['brk','Breakdown'],['noop','No operator'],['stale','No ping 3+ days']];
+const WMC_SHOW_ALL = [['all','All'],['ran','Ran'],['idle','Didn’t run'],['never','Didn’t run till now'],['brk','Breakdown'],['noop','No operator'],['stale','No ping 3+ days']];
+const wmcShows = () => WMC_SHOW_ALL.filter(([k])=>k!=='stale' || !wPingDead());
 const WMC_SORTS = [['mc','Machine number'],['acAll','Season IoT acres'],['acY','IoT acres on the day'],['days','Days ran (high to low)'],['last','Last IoT acres'],['ping','Last ping']];
 // Days ran = days with IoT acres, season to the Day filter's day (Dinesh 2026-11-16). A multi-select filter on the Machines
 // and Acre target pages (state.wmcRunD / w250RunD; empty = all), counted over what the page's other filters leave.
@@ -11777,12 +11801,12 @@ const wmcTest = { all:()=>true, ran:wmcRan, idle:m=>!wmcRan(m), never:m=>!!wNrSe
 // Buckets are MULTI-select (Dinesh 2026-11-12): "idle:maint,ping" shows machines in either bucket.
 // A third part names maintenance AGE bands ("idle:maint,noop:a3,a8"): it narrows only the maintenance machines, and only
 // while the maintenance bucket is ticked; machines in the other ticked buckets pass as before.
-const wmcKeyOk = k => { const [g,b,a]=String(k||'').split(':'); return WMC_SHOW.some(([x])=>x===g) && (!b || b.split(',').every(x=>(W_NR[g]||[]).some(([y])=>y===x)))
+const wmcKeyOk = k => { const [g,b,a]=String(k||'').split(':'); return wmcShows().some(([x])=>x===g) && (!b || b.split(',').every(x=>(W_NR[g]||[]).some(([y])=>y===x)))
   && (!a || (b.split(',').includes(W_MAINT[g]) && a.split(',').every(x=>W_AGE.some(([y])=>y===x)))); };
 const wmcTestK = k => { const [g,b,a]=k.split(':'); if(!b) return wmcTest[g]; const set=new Set(b.split(',')), ages=a?new Set(a.split(',')):null, mk=W_MAINT[g];
   const fn = g==='idle' ? wNrDay : wNrSeason;
   return m => { const r=fn(m); if(!set.has(r)) return false; return !ages || r!==mk || ages.has(wAgeBand(wMaintDays(m, g==='never'))); }; };
-const wmcShowLbl = k => { const [g,b,a]=k.split(':'), base=g==='idle'?`Didn’t run ${wDayWord()}`:g==='never'?`Didn’t run till ${wIsYday()?'now':wpDate(WRET.yday)}`:(WMC_SHOW.find(([x])=>x===g)||[])[1]||'';
+const wmcShowLbl = k => { const [g,b,a]=k.split(':'), base=g==='idle'?`Didn’t run ${wDayWord()}`:g==='never'?`Didn’t run till ${wIsYday()?'now':wpDate(WRET.yday)}`:(wmcShows().find(([x])=>x===g)||[])[1]||'';
   const al = a ? ' (down '+a.split(',').map(x=>(W_AGE.find(([y])=>y===x)||[])[1]).join(', ')+')' : '';
   return b ? base+' · '+b.split(',').map(x=>((W_NR[g]||[]).find(([y])=>y===x)||[])[1]+(x===W_MAINT[g]?al:'')).join(' + ') : base; };
 // A machine's status, word + mark + colour. A machine that did not run names its bucket (wNrDay).
@@ -11803,7 +11827,7 @@ function wmcAgg(){
       m.retailer&&m.retailer.foName,m.retailer&&m.retailer.foMob,m.retailer&&m.retailer.tmName,m.retailer&&m.retailer.tmMob].some(hit)
     || (m.tickets||[]).some(t=>hit(t.id)||hit(t.tech)) || hit(m.mc.replace(/^UPL_/i,''));
   const found=A.mcs.filter(hitM);
-  const counts={}; WMC_SHOW.forEach(([k])=>counts[k]=found.filter(wmcTest[k]).length);
+  const counts={}; wmcShows().forEach(([k])=>counts[k]=found.filter(wmcTest[k]).length);
   Object.entries(W_NR).forEach(([g,l])=>l.forEach(([b])=>counts[g+':'+b]=found.filter(wmcTestK(g+':'+b)).length));
   Object.entries(W_MAINT).forEach(([g,b])=>W_AGE.forEach(([a])=>counts[g+':'+b+':'+a]=found.filter(wmcTestK(g+':'+b+':'+a)).length));
   const show=wmcKeyOk(S.wmcShow)?S.wmcShow:'all';
@@ -11823,7 +11847,7 @@ function wmcBodyHTML(mob){
   const chip=(k,t,on,sw,act)=>`<button data-act="${act||'wmcshow'}" data-k="${k}" aria-pressed="${on}" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;min-height:${mob?44:34}px;padding:0 ${mob?14:12}px;border-radius:999px;border:1px solid ${on?W2.ink:W2.line};background:${on?W2.ink:'#fff'};color:${on?'#fff':W2.ink};font:500 ${mob?14:13.5}px ${W2.font};cursor:pointer;white-space:nowrap">${sw?`<span aria-hidden="true" style="width:9px;height:9px;border-radius:2px;background:${sw}"></span>`:''}${t}<span style="font-variant-numeric:tabular-nums;color:${on?'#fff':W2.ink2};font-weight:600">${fmt(W.counts[k])}</span></button>`;
   const rowCss=`display:flex;gap:6px;margin-top:${mob?10:14}px;${mob?'overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px':'flex-wrap:wrap'}`;
   const grp=W.show.split(':')[0], subs=new Set((W.show.split(':')[1]||'').split(',').filter(Boolean)), ages=new Set((W.show.split(':')[2]||'').split(',').filter(Boolean)), mk=W_MAINT[grp];
-  const chips = `<div role="group" aria-label="Show" style="${rowCss}">${WMC_SHOW.map(([k,t])=>chip(k, k==='idle'?`Didn’t run ${wIsYday()?'y’day':wpDate(D)}`:t, grp===k)).join('')}</div>`
+  const chips = `<div role="group" aria-label="Show" style="${rowCss}">${wmcShows().map(([k,t])=>chip(k, k==='idle'?`Didn’t run ${wIsYday()?'y’day':wpDate(D)}`:t, grp===k)).join('')}</div>`
     + (W_NR[grp] ? `<div role="group" aria-label="Why they did not run" style="${rowCss};margin-top:8px;padding-left:${mob?0:12}px;${mob?'':`border-left:2px solid ${W2.line}`}">${chip(grp,'All of them',!subs.size)}${W_NR[grp].map(([b,l])=>chip(grp+':'+b,l,subs.has(b),W_NR_COL[b],'wmcsub')).join('')}</div>` : '')
     + (mk && subs.has(mk) ? `<div role="group" aria-label="How long in maintenance" style="${rowCss};margin-top:8px;padding-left:${mob?0:24}px;${mob?'':`border-left:2px solid ${W2.line}`}"><span style="flex-shrink:0;align-self:center;font-size:13px;color:${W2.ink2};padding-right:2px">${E((W_NR[grp].find(([y])=>y===mk)||[])[1])}, down:</span>${chip(grp+':'+mk,'Any time',!ages.size,'','wmcage')}${W_AGE.filter(([a])=>a!=='unk'||W.counts[grp+':'+mk+':unk']).map(([a,l])=>chip(grp+':'+mk+':'+a,l,ages.has(a),W_AGE_COL[a],'wmcage')).join('')}</div>` : '');
   const dPill=(k,t,on,sw,n)=>`<button data-act="wrund" data-f="wmcRunD" data-k="${k}" aria-pressed="${on}" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;min-height:${mob?44:34}px;padding:0 ${mob?14:12}px;border-radius:999px;border:1px solid ${on?W2.ink:W2.line};background:${on?W2.ink:'#fff'};color:${on?'#fff':W2.ink};font:500 ${mob?14:13.5}px ${W2.font};cursor:pointer;white-space:nowrap">${sw?`<span aria-hidden="true" style="width:9px;height:9px;border-radius:2px;background:${sw}"></span>`:''}${t}${n!=null?`<span style="font-variant-numeric:tabular-nums;color:${on?'#fff':W2.ink2};font-weight:600">${fmt(n)}</span>`:''}</button>`;
@@ -11895,9 +11919,9 @@ function wmapBodyHTML(mob){
   const dot=(c,ring,fade)=>`<span aria-hidden="true" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${c};${ring?'box-shadow:0 0 0 2px '+C.brk+';':'border:1.5px solid #fff;box-sizing:border-box;'}${fade?'opacity:.4;':''}flex-shrink:0"></span>`;
   const key=(c,t,ring,fade)=>`<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${dot(c,ring,fade)}${t}</span>`;
   const legend=`<div style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:${mob?13:13.5}px;color:${W2.ink}">
-      ${key(WM_TONE.y,'Sprayed '+wDayWord())}${key(WM_TONE.s,'Sprayed earlier')}${key(WM_TONE.n,'Not sprayed yet')}${key('#fff','No operator mapped',true)}${key(WM_TONE.s,'Last ping 3+ days ago',false,true)}
+      ${key(WM_TONE.y,'Sprayed '+wDayWord())}${key(WM_TONE.s,'Sprayed earlier')}${key(WM_TONE.n,'Not sprayed yet')}${key('#fff','No operator mapped',true)}${wPingDead()?'':key(WM_TONE.s,'Last ping 3+ days ago',false,true)}
       <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#6E6A62;color:#fff;font-size:9.5px;font-weight:700;font-family:'IBM Plex Mono'">3</span>Machines at one spot</span></div>`;
-  const notes=`<div style="font-size:13px;color:${W2.ink2};line-height:1.5;margin-top:10px;border-top:1px solid ${W2.line2};padding-top:10px">${wDayOn()?`Pin colours are ${wpDate(WRET.yday)}'s acres; positions and pings are today's (the sheet keeps no history of them). `:''}Positions are each machine's last ping and are approximate: the sheet's longitude has 2 decimals (about 1 km east–west).${off.length?` <b style="color:#46433d">${fmt(off.length)} machine${off.length===1?' has':'s have'} no usable position</b> and ${off.length===1?'is':'are'} not on the map: ${off.slice(0,8).map(m=>`<button data-act="wpmc" data-mc="${E(m.mc)}" style="border:none;background:none;padding:0;font:inherit;font-family:'IBM Plex Mono';color:#1B1A17;text-decoration:underline;text-decoration-color:#D5D0C6;cursor:pointer;${mob?'min-height:44px':''}">${E(m.mc)}</button>`).join(', ')}${off.length>8?` +${off.length-8}`:''}.`:''}</div>`;
+  const notes=`<div style="font-size:13px;color:${W2.ink2};line-height:1.5;margin-top:10px;border-top:1px solid ${W2.line2};padding-top:10px">${wDayOn()?`Pin colours are ${wpDate(WRET.yday)}'s acres; positions and pings are today's (the sheet keeps no history of them). `:''}${wPingDead()?`<b style="color:${W2.brkD}">${wPingNote()}</b>, so pins show where machines were then. `:''}Positions are each machine's last ping and are approximate: the sheet's longitude has 2 decimals (about 1 km east–west).${off.length?` <b style="color:#46433d">${fmt(off.length)} machine${off.length===1?' has':'s have'} no usable position</b> and ${off.length===1?'is':'are'} not on the map: ${off.slice(0,8).map(m=>`<button data-act="wpmc" data-mc="${E(m.mc)}" style="border:none;background:none;padding:0;font:inherit;font-family:'IBM Plex Mono';color:#1B1A17;text-decoration:underline;text-decoration-color:#D5D0C6;cursor:pointer;${mob?'min-height:44px':''}">${E(m.mc)}</button>`).join(', ')}${off.length>8?` +${off.length-8}`:''}.`:''}</div>`;
   const head=`<div style="display:flex;align-items:center;gap:10px;padding:${mob?'14px 16px':'14px 18px'};border-bottom:1px solid ${W2.line2};flex-wrap:wrap">
       <div style="flex:1;min-width:0"><div style="font-size:${mob?15:16}px;font-weight:600">Machines on the map · ${fmt(placed)}</div><div style="font-size:13px;color:${W2.ink2};margin-top:2px">${show!=='all'?`only ${E((t=>t[0].toLowerCase()+t.slice(1))(WM_SHOW.find(x=>x[0]===show)[1].replace('{day}',dayW)))}`:A.narrowed?'what the filters show':'every machine'} · ${mob?'tap':'point at'} a pin for its card</div></div>
       ${mob?'':zoomCtrlsFor(false)}</div>${chips}`;
