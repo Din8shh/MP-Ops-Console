@@ -807,7 +807,7 @@ plaintext PIN sits in a trailing comment on each row by convention. Three shapes
 | `admin` | All / UPL / SWAL / Open | all, switchable | all of them |
 | `lead` (leadership) | All / UPL / SWAL | all, switchable | Products, Cumulative, MP products |
 | `upl` / `swal` × 7 states | one, forced | one, locked | MP products (the two **MP** logins only) |
-| **Wheat** `admin` (`wh-admin`, 4040) | All / UPL / SWAL / Open | HR + PB, switchable | the Retailer summary (the only Wheat page while it is rebuilt) |
+| **Wheat** `admin` (`wh-admin`, 4040) | All / UPL / SWAL / Bayer | HR + PB, switchable | the five pages (see Wheat admin: the five pages) + the older Wheat pages |
 | **Wheat** `wstate` × HR / PB (4811 / 4711) | UPL + SWAL / UPL / SWAL | one, locked | the **team view** (Retailers, Territories, FOs, Map) for both companies — see Wheat team view |
 | **Wheat** `wsales` × HR / PB (4822 / 4722) | UPL + SWAL / UPL / SWAL | one, locked | same as `wstate` |
 | **Wheat** `wteam` (company teams): HR UPL 4831 · HR SWAL 4832 · PB UPL 4731 · PB SWAL 4732 | one, forced | one, locked | Retailers, Territories, FOs in the **team form** (see Wheat team view), + Map (territory acres map only, 2026-11-04) |
@@ -1471,6 +1471,44 @@ gate is what sets it. **Wheat Spray Operations — North** is Haryana + Punjab, 
   New columns then: `handover_status` (Yes/No, no history), `FO onboarded`, `breakdown_id` (78 machines, meaning
   unconfirmed), `Spruce` / `Feego` / `FEEGO_EDGE` (scanned acres by product; they sum to `scanned_acres`).
   `Latest_Longitude` is now numeric but rounded to 2 decimals (~1 km). 372 machines / plan 2,79,375 ac.
+
+## Wheat admin: the five pages (`X3`, Dinesh 2026-12-24)
+The redesign Dinesh chose ("Brief home + Queue + Field map") for the Wheat **admin (4040) only**. Thirteen pages become five:
+**Today** (`xtoday`, `#/today`, the landing page: ahead or behind, and why) · **Work** (`xwork`, `#/work`: Queue, one machine at a
+time to ring about, and Did it work) · **Machines** (`xmach`, `#/machines`: List · Map · Moves; the phone Map adds Near me) ·
+**Teams** (`xteams`, `#/teams`: by territory / AM / FO / retailer) · **Season** (`xseason`, `#/season`: where it ends, two sliders).
+Code: the `X3-JS-START … END` block just above `render()` and the `X3-CSS-START … END` block, every rule scoped to `.x3` / `.x3m`,
+so no other login or project sees any of it (checked pixel for pixel against `main`). Design: canvas and plan in project memory.
+- **The older pages stay** at their own addresses, under "Older pages" in their rail / All pages sheet and linked from the foot of
+  the page that replaces them (`X3_OLD`). The old Machine summary moved to `#/machine-list`. Team, state and sales logins, Kharif,
+  IoT, Bayer and the India map are unchanged.
+- **One scope, one day**: the pages read `wterrAgg` (the same `wt*` / `wSh` / `wDep` / `wDay` state as the older pages), set only by
+  the two buttons in the top bar. A scope carries over to the older pages and back.
+- **One set of counts** (`xCtx`, `xi(m).s`): Ran = IoT acres > 0 that day; a machine that did not run is To fix (ticket open that
+  day) → To staff (no operator) → To ask (neither). 23 Dec: 343 = 56 + 24 + 78 + 185 on every page, equal to a direct count of the
+  sheet on 23, 16 and 4 Dec and 8 Nov.
+- **Worth a day** = the machine's own acres on a running day × the share of its WHOLE territory that ran in the last 3 days, never of
+  the filtered list. It ranks the Queue; it is an estimate and says so. Moves: from a territory where under 20% ran to the
+  nearest where 40%+ did.
+- **Two acre records, and every page names its own.** The season total (Today, Season) is the seasons tab (`WSN`): 15 Oct on, every
+  programme machine, Bayer included, and it follows BOOKED acres. It knows a state and nothing finer, so only the State part of the
+  scope applies there, and the page says so. Machines and Teams are IoT acres of the machines in view. The two never match.
+- **Headlines are computed**, never typed: within 3% reads "level", ahead / behind words flip with the sign, and no sentence states a cause
+  the sheet does not hold ("nobody knows why").
+- **State colours (`XC`) mean a machine's state and nothing else.** One font (Schibsted Grotesk), charts' words never under 12.5px on
+  screen (`data-fit` in `x3Wire`), phone controls 44px+. On the phone the queue also reads in Hindi and Punjabi (`X_QT`;
+  machine and people names stay as the sheet has them).
+- **Nothing is saved yet.** The Queue has no answer buttons: recording what a call found needs its own sheet tab and script.
+- Two people can share a name AND a manager (two CIs called Bhupinder Singh under Sampat): lists tell them apart by place (`xWhere`).
+- Near me: "from my position" uses the phone's location in the page only; it is never sent or stored.
+
+### Corrections made with it (every Wheat page)
+- **The ping feed stopped for every machine on 16 Nov 2026.** When the newest ping on the sheet is 2+ days old, the "No ping" bucket,
+  its filters, the Live figures and the map's fading switch off and the pages say when the feed stopped; they come back by
+  themselves. Before this, 185 of the 287 machines that did not run on 23 Dec were blamed on it.
+- Cumulative's acres per machine divide by EVERY programme machine (423), Bayer included, because the seasons tab's acres are theirs too.
+- 500 Drive (`w500Over`) leaves the menu and its address the day after its date; a passed by-date on Acre target is ignored.
+- Bayer's " Territory" / " District" suffix is dropped from the shown name as well, so a place has one name for all companies.
 
 ## Wheat v2 visual refresh (design "Ops Console Refresh v2", 2026-10-28)
 Wheat is the first project on the Claude Design refresh (project b803ccee…, file `Ops Console Refresh v2.dc.html`):

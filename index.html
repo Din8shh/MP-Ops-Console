@@ -15882,7 +15882,7 @@ function xDeskHTML(X, page, vk){
       <button type="button" class="btn" id="x3bDay" data-act="x3-open" data-k="x3day" aria-haspopup="dialog" aria-expanded="${state.sheet==='x3day'}"${X?'':' disabled'} title="Which day">${X?xWeekD(X.D):'Day'} ${X_ICO.down}</button>
       <button type="button" class="btn fnd" id="x3bFind" data-act="x3-open" data-k="x3find" aria-haspopup="dialog" aria-expanded="${state.sheet==='x3find'}"${X?'':' disabled'} style="font-weight:400;color:${X_INK2};justify-content:flex-start" aria-label="Find a machine or person">${X_ICO.find}<span class="t">Find<span class="tl"> a machine or person</span></span></button>
     </div></header>
-    ${notes?`<div class="wrap" style="flex:none;border-bottom:1px solid ${X_RULE}">${notes}</div>`:''}
+    ${notes?`<div style="flex:none;border-bottom:1px solid ${X_RULE}"><div class="wrap">${notes}</div></div>`:''}
     <main class="xmain" ${own?'style="overflow:hidden"':`data-scroll="dmain:${vk}"`} id="x3main">${page}${own||!X?'':`<div class="wrap">${xFootHTML(X,false,vk)}</div>`}</main>
     ${X?xOverlayHTML(X,false):''}</div>`;
 }
@@ -16043,7 +16043,7 @@ function xSeaChart(se){
   const day=o=>xLong(wsnDate(se.y,o)), tip=i=>`${day(se.F+i)}: <span style="color:${X_TEAL}">${fmt(L[0].v[i])} ac</span>${L[1]&&L[1].k===1?`, last season ${fmt(L[1].v[i])}`:''}${cum?'':' a day'}`;
   _xCh={ n, X, Y, L, tip, R:C.R };
   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:8px;flex-wrap:wrap"><div id="x3tip" aria-live="polite" style="font-weight:600">${tip(n-1)}</div>${xSegH('Chart view',[['cum','Season so far'],['day','Each day']],cum?'cum':'day','x3-ch')}</div>
-    <svg id="x3sea" data-fit="${C.W}" viewBox="0 0 ${C.W} ${C.H}" width="100%" role="img" aria-label="${E(`Acres ${cum?'since 15 October':'a day, 7-day average'}, ${L.map(s=>`${s.lab} ${fmt(s.v[n-1])}`).join(', ')}, by ${day(se.oL)}`)}" style="display:block;touch-action:pan-y">
+    <svg id="x3sea" data-fit="${C.W}" viewBox="0 0 ${C.W} ${C.H}" width="100%" role="img" aria-label="${E(`Acres ${cum?'since 15 October':'a day, 7-day average'}, ${L.map(s=>`${s.lab} ${fmt(s.v[n-1])}`).join(', ')}, by ${day(se.oL)}`)}" style="overflow:visible;display:block;touch-action:pan-y">
       ${xTicks(top).map(v=>`<line x1="0" x2="${C.R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${X_RULE}"/><text x="0" y="${(Y(v)-5).toFixed(1)}" font-size="13" fill="${X_INK2}">${fmt(v)}</text>`).join('')}<line x1="0" x2="${C.R}" y1="${C.y0}" y2="${C.y0}" stroke="${X_RULE}"/>
       ${xt.map(([i,t],j)=>`<text x="${X(i).toFixed(1)}" y="322" font-size="13" fill="${X_INK2}"${j?` text-anchor="${i===n-1?'end':'middle'}"`:''}>${t}</text>`).join('')}
       ${[...L].reverse().map(s=>`<path d="${xPath(s.v,X,Y)}" fill="none" stroke="${s.c}" ${s.k===2?'stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"':s.k===1?'stroke-width="2.500"':'stroke-width="4"'} stroke-linejoin="round"/>`).join('')}
@@ -16634,7 +16634,7 @@ function x3Input(e){
 function x3Wire(){
   xFocusBack();
   // A chart drawn wider than its column is scaled down; its words are scaled back up, so none goes under 12.5 px.
-  document.querySelectorAll('.x3 svg[data-fit]').forEach(s=>{ const k=+s.dataset.fit/(s.getBoundingClientRect().width||1); if(k>1.02) s.querySelectorAll('text').forEach(t=>t.setAttribute('font-size',(+t.getAttribute('font-size')*Math.min(k,1.5)).toFixed(2))); });
+  document.querySelectorAll('.x3 svg[data-fit]').forEach(s=>{ const k=+s.dataset.fit/(s.getBoundingClientRect().width||1); if(k>1.02) s.querySelectorAll('text').forEach(t=>t.setAttribute('font-size',Math.max(+t.getAttribute('font-size'),12.6*Math.min(k,1.5)).toFixed(2))); });
   // A popover opens under the button that opened it, and never past the page's right edge.
   const pop=document.querySelector('.x3 .pop'), tb=pop&&document.getElementById({ x3scope:'x3bScope', x3day:'x3bDay', x3find:'x3bFind' }[state.sheet]);
   if(tb){ const vw=pop.offsetParent?pop.offsetParent.clientWidth:window.innerWidth, r=tb.getBoundingClientRect(), edge=parseFloat(getComputedStyle(pop).right)||0; pop.style.right=Math.max(edge,vw-r.left-pop.offsetWidth)+'px'; }
