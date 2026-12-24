@@ -1488,13 +1488,22 @@ so no other login or project sees any of it (checked pixel for pixel against `ma
   day) → To staff (no operator) → To ask (neither). 23 Dec: 343 = 56 + 24 + 78 + 185 on every page, equal to a direct count of the
   sheet on 23, 16 and 4 Dec and 8 Nov.
 - **Worth a day** = the machine's own acres on a running day × the share of its WHOLE territory that ran in the last 3 days, never of
-  the filtered list. It ranks the Queue; it is an estimate and says so. Moves: from a territory where under 20% ran to the
-  nearest where 40%+ did.
+  the filtered list. It ranks the Queue; it is an estimate and says so.
+- **Moves** (`xMoves`): from a territory where under 20% ran in the last 3 days to the nearest BUSY one, where 40%+ did and 20%+ ran on
+  the day itself (Gurdaspur read busy on 23 Dec although nothing there had run that day). A territory is sent at most half as many
+  machines as it has now (`X_ROOM`), shared by every quiet one near it; each row shows how many are there and ran, and the gain is
+  "up to", because it assumes a moved machine does as well as those already there.
+- **Did it work** gives each machine that stood 7 days before one reason, as of that day: ticket open → no operator (today's mapping: the
+  sheet keeps no history) → no reason recorded. 16 Dec: 246 = 29 + 70 + 147.
 - **Two acre records, and every page names its own.** The season total (Today, Season) is the seasons tab (`WSN`): 15 Oct on, every
   programme machine, Bayer included, and it follows BOOKED acres. It knows a state and nothing finer, so only the State part of the
-  scope applies there, and the page says so. Machines and Teams are IoT acres of the machines in view. The two never match.
+  scope applies there, and the page says so. Machines and Teams are IoT acres of the machines in view. The two never match (the week to 23 Dec: 9,240 and 7,425), so
+  one line stands BESIDE each total, not only in the foot (`xSeaRec` / `xIotRec`).
 - **Headlines are computed**, never typed: within 3% reads "level", ahead / behind words flip with the sign, and no sentence states a cause
-  the sheet does not hold ("nobody knows why").
+  the sheet does not hold. The words are "no reason recorded", never "nobody knows why"; a machine that never ran has not
+  "stopped", so a group's headline counts those apart (`xGrpHead`: "180 machines stopped with no reason recorded, and 5 that never ran").
+- **An open panel or phone sheet is modal**: `x3Wire` makes everything behind it `inert`, puts the keyboard on its close button, and
+  `xFocusBack` returns it to the machine. `render()` refocuses only a `button` / `a` with the same data: a table row can carry the same.
 - **State colours (`XC`) mean a machine's state and nothing else.** One font (Schibsted Grotesk), charts' words never under 12.5px on
   screen (`data-fit` in `x3Wire`), phone controls 44px+. On the phone the queue also reads in Hindi and Punjabi (`X_QT`;
   machine and people names stay as the sheet has them).
