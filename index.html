@@ -15917,7 +15917,7 @@ const X_FOOT = {
   xseason:X=>['Season figures: every machine of the programme, Bayer included, from 15 October, as the seasons tab records them.'] };
 function xFootHTML(X, mob, vk){
   const old=(X3_OLD[vk]||[]).filter(k=>!roleHidesView(k)), pn=wPingDead()?`<span style="color:${X_RED}">Machine locations have not updated since ${xLong(wPingLast())}.</span>`:'';
-  const L=X_FOOT[vk](X), at=dataMode==='live'?`Data loaded at ${E(WRET.at||lastUpdated||'')}`:`Data from ${E(WRET.at||lastUpdated||'')}`, sp=wLoadTxt();
+  const L=X_FOOT[vk](X), at=dataMode==='live'?`Data from ${E(WRET.at||lastUpdated||'')}`:`Data from ${E(WRET.at||lastUpdated||'')}`, sp=wLoadTxt();
   return `<footer class="xfoot"><div class="row">${L.map(t=>`<span>${t}</span>`).join('')}${pn}<span>${at}${sp?`, ${E(sp)}`:''}. <button type="button" data-act="x3-refresh"${WRET.loading?' disabled':''} style="min-height:0">${WRET.loading?'Checking…':'Check again'}</button></span></div>
     <div class="row">${old.length?`<span${mob?' style="flex-basis:100%"':''}>The older pages behind this one:</span>${old.map(k=>`<button type="button" data-act="view" data-view="${k}">${E(NAV_TITLE[k])}</button>`).join('')}<span style="flex-basis:100%;height:0"></span>`:''}
       ${mob?'':`<button type="button" data-act="device">Phone view</button>`}<button type="button" data-act="logout">Log out</button></div></footer>`;
