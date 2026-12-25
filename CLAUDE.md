@@ -1521,6 +1521,8 @@ Performance · Season), orange lead card, Onest. The 13 pages keep every metric,
   need `flex-shrink:0` (without it the filter row collapsed to 16px). Phone minimums as elsewhere: 44px targets, 16px fields, 12.5px text.
 - **The phone layout also serves tablets and a phone on its side**: chart widths go through `mw()`, which adds the extra width, or the
   chart's text grows with the card. A width change redraws; a height change (keyboard) does not.
+- **The desktop header is ONE row at every width.** Nothing in it wraps; under 1500px a status longer than "Live · 9:28 am" goes on two short lines
+  (`.lvw`), and under 1200px the name beside the logo and the New marks go. A wider menu item needs the widths re-checked in the "not answering" state.
 - **Where to focus** (`wfocus`, `#/where-to-focus`): the machines that did not run on the day, one bucket each — Fix (ticket open) → Staff (no
   operator) → Use — the SAME test as `wNrDay` with No ping and Other joined as Use. Worth of a machine = its own IoT acres a running day × the share
   of machines in its territory that ran in the last 3 days (the state's share if it has no territory). An estimate, and the page says so.

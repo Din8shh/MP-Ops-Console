@@ -192,7 +192,8 @@ export function createField(live) {
             : 'off'
           : 'live';
   };
-  const at = () => live.lastUpdated() || '';
+  // the console's clock writes "03:58 pm" for every login; this look writes "3:58 pm"
+  const at = () => String(live.lastUpdated() || '').replace(/\b0(?=\d:\d\d)/, '');
   const secs = () => Math.max(0, Math.round((Date.now() - (WRET.t0 || Date.now())) / 1000));
   const esc = s =>
     String(s == null ? '' : s)
@@ -743,7 +744,7 @@ export function createField(live) {
             const h = c.f[x.l](x.r, x);
             return h === '' || h == null
               ? ''
-              : `<div class="${c.w === 1 ? 'wd2' : c.w === 2 ? 'wd1' : ''}"><em class="cl0">${cp(typeof c.c === 'function' ? c.c(x.l) : c.c)}</em>${h}</div>`;
+              : `<div class="${c.w === 1 ? 'wd2' : c.w === 2 ? 'wd1' : ''}"><em class="cl0">${cp(typeof c.c === 'function' ? c.c(x.l) : c.c)}</em><div class="fv">${h}</div></div>`;
           })
           .join(''),
         tp = Z.filter(c => c.top)
@@ -767,7 +768,7 @@ export function createField(live) {
     );
   }
   const nameC = (t, s, o) =>
-    `<span class="tn"><!--c--><b class="t1">${t}</b>${o ? ` <em>${o}</em>` : ''}</span>${s ? `<span class="tm" title="">${s}</span>` : ''}`;
+    `<span class="tn"><!--c--><b class="t1">${t}</b>${o ? ` <em>${o}</em>` : ''}</span>${s ? `<span class="tm" title="${s.replace(/<[^>]*>/g, '')}">${s}</span>` : ''}`;
   const mlineOf = (right, sub) => m =>
     bt('mc', m.mc, `<span><b>${esc(m.mc)}</b> ${og(m.org)}<em>${sub(m)}</em></span><span class="r">${right(m)}</span>${ic('rt', 15)}`, 'mlp');
 
@@ -932,16 +933,17 @@ export function createField(live) {
     `<span class="srch">${ic('sr', 16)}<input type="search" data-q="${QK()}" value="${esc(state[QK()] || '')}" placeholder="${QP()}" aria-label="${QP()}" autocomplete="off">${state[QK()] ? bt('qx', '', ic('x', 14), '', 'aria-label="Clear the search"') : ''}</span>`;
   /* ---- live / updating / not answering / offline ---- */
   const LV = {
-    live: () => ['Live · ' + at(), '#4fe39f'],
-    load: () => ['Loading', '#ffb066'],
-    fail: () => ['Sheet not answering', '#ff8d7a'],
-    upd: () => ['Updating · showing ' + (at() || 'an earlier copy'), '#ffb066'],
-    err: () => [(U.mob ? 'Not answering' : 'Sheet not answering') + ' · data as of ' + at(), '#ff8d7a'],
-    off: () => ['Offline · data as of ' + at(), '#b5d1c4'],
+    live: () => ['Live', at(), '#4fe39f'],
+    load: () => ['Loading', '', '#ffb066'],
+    fail: () => ['Sheet not answering', '', '#ff8d7a'],
+    upd: () => ['Updating', 'showing ' + (at() || 'an earlier copy'), '#ffb066'],
+    err: () => [U.mob ? 'Not answering' : 'Sheet not answering', 'data as of ' + at(), '#ff8d7a'],
+    off: () => ['Offline', 'data as of ' + at(), '#b5d1c4'],
   };
+  // two parts, so a narrow desktop header sets them on two short lines and stays one row (.lvt)
   const stamp = () => {
-    const [t, c] = state.refreshing && WRET.loaded ? ['Checking the sheet', '#ffb066'] : LV[conn()]();
-    return `<i style="background:${c}"></i>${esc(t)}`;
+    const [t, d, c] = state.refreshing && WRET.loaded ? ['Checking the sheet', '', '#ffb066'] : LV[conn()]();
+    return `<i style="background:${c}"></i><span class="lvt${t === 'Live' ? '' : ' lvw'}"><span>${esc(t)}</span>${d ? `<s> · </s><span>${esc(d)}</span>` : ''}</span>`;
   };
   const banner = () =>
     conn() === 'upd'
@@ -963,6 +965,11 @@ export function createField(live) {
   const failed = (what, act) =>
     `<section class="pn"><div class="emp"><b style="font-size:18px;color:var(--tx)">${what} did not load.</b><br>Google can be slow just after the sheet is edited. Try again in a minute.<br>${ba(act, 'Try again', 'btn')}</div></section>`;
   /* ---- the shell ---- */
+  // how long the load took is on the page, so a slow one can be reported from any screen
+  const foot = () => {
+    const t = live.wLoadTxt();
+    return `<footer class="ftr">${esc(live.FOOTNOTE)}${t ? '<br>' + esc(t[0].toUpperCase() + t.slice(1)) : ''}</footer>`;
+  };
   function shellD(body, A) {
     const v = U.view,
       g = PG[v][2],
@@ -974,7 +981,7 @@ export function createField(live) {
     const row2 = GR[g]
       ? `<nav class="g2" aria-label="${GR[g][0]} pages">${GR[g][1].map(k => bt('go', k, ic(k, 17) + PG[k][0], 'pl' + (k === v ? ' on' : ''), k === v ? 'aria-current="page"' : '')).join('')}${tools}</nav><h1 class="vh">${PG[v][1]}</h1>`
       : `<div style="padding:20px 28px 0;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h1 style="font-size:28px;line-height:1.15;letter-spacing:-.02em">${PG[v][1]}</h1><em>${v === 'focus' ? 'Where to push today: the machines that stopped, and what each could bring back' : 'What would close the gap to last season, biggest first'}</em></div>${tools}</div>`;
-    return `<div class="x dsk" data-scroll="dmain:${state.view}">${head}${row2}<main class="mn">${!A || OWN[v] ? '' : filterBar(A)}${banner()}${body}</main><footer class="ftr">${esc(live.FOOTNOTE)}</footer></div>${over(A)}`;
+    return `<div class="x dsk" data-scroll="dmain:${state.view}">${head}${row2}<main class="mn">${!A || OWN[v] ? '' : filterBar(A)}${banner()}${body}</main>${foot()}</div>${over(A)}`;
   }
   const BAR = [
     ['terr', 'Territories', 'terr'],
@@ -989,18 +996,16 @@ export function createField(live) {
       n = L.filter(f => f.set).length;
     return `<div class="x mob" data-scroll="main:${state.view}"><header class="phd"><span style="flex:1;min-width:0"><h1>${PG[v][1]}</h1><span class="lv0" role="status">${stamp()}</span></span>${v === 'cum' || v === 'sim' || v === 'imp' ? '' : bt('stog', '', ic('sr', 20), 'ib', 'aria-label="Search"')}${ba('refresh', ic('rf', 20), 'ib' + (state.refreshing ? ' spin' : ''), 'aria-label="Refresh"')}</header>${(U.sr || v === 'mc' || state[QK()]) && v !== 'cum' && v !== 'sim' && v !== 'imp' ? `<div class="phs">${srch()}</div>` : ''}
  ${L.length ? `<div class="pfl">${bt('sheet', 'all', ic('fil', 17) + 'Filters' + (n ? ` <span class="cnt">${n}</span>` : ''), 'f1')}${L.map(f => bt('sheet', 'f' + f.k, (f.set || f.k === 'day' || f.k === 'dep' || f.k === 'st' || f.k === 'org' ? esc(f.val) : f.l) + ic('ch', 14), f.set ? 'set' : '')).join('')}</div>` : ''}
- <main class="mn">${live.install()}${banner()}${body}</main><footer class="ftr">${esc(live.FOOTNOTE)}${live.wLoadTxt() ? '<br>' + esc(live.wLoadTxt()[0].toUpperCase() + live.wLoadTxt().slice(1)) : ''}</footer><nav class="bnav" aria-label="Pages">${BAR.map(
-   ([k, t, i]) => {
-     const on = k === v || (k === 'more' && !BAR.some(b => b[0] === v));
-     return bt(
-       k === 'more' ? 'sheet' : 'go',
-       k === 'more' ? 'pages' : k,
-       `<span class="ic">${ic(i, 20)}</span>${t}`,
-       on ? 'on' : '',
-       on ? 'aria-current="page"' : '',
-     );
-   },
- ).join('')}</nav></div>${over(A)}`;
+ <main class="mn">${live.install()}${banner()}${body}</main>${foot()}<nav class="bnav" aria-label="Pages">${BAR.map(([k, t, i]) => {
+   const on = k === v || (k === 'more' && !BAR.some(b => b[0] === v));
+   return bt(
+     k === 'more' ? 'sheet' : 'go',
+     k === 'more' ? 'pages' : k,
+     `<span class="ic">${ic(i, 20)}</span>${t}`,
+     on ? 'on' : '',
+     on ? 'aria-current="page"' : '',
+   );
+ }).join('')}</nav></div>${over(A)}`;
   }
   /* ---- what lies over the page ---- */
   const shWrap = (t, b, f) =>
@@ -2157,7 +2162,7 @@ export function createField(live) {
       bt(
         'mc',
         m.mc,
-        `<b style="font-size:24px;width:32px;flex:none">${rk(m)}</b><span style="display:grid;gap:4px"><span style="display:flex;align-items:baseline;gap:6px"><b style="font-size:16px">${esc(m.mc)}</b>${og(m.org)}<b style="margin-left:auto;font-size:18px">${af(val(m))} ac</b></span>${mt((100 * val(m)) / mx)}<em>${esc(m.party)} · ${esc(m.territory)}</em><em>${opS(m)} · ${nf(dy(m))} days, ${d1(pd(m))} a day · ${by === 'iot' ? 'sprayed' : 'IoT'} ${af(oth(m))}</em></span>`,
+        `<b style="font-size:24px;width:32px;flex:none">${rk(m)}</b><span style="display:grid;gap:4px"><span style="display:flex;align-items:baseline;gap:6px"><b style="font-size:16px">${esc(m.mc)}</b>${og(m.org)}<b style="margin-left:auto;font-size:18px">${af(val(m))} ac</b></span>${mt((100 * val(m)) / mx)}<em>${esc(m.party)} · ${esc(m.territory)}</em><em>${opS(m)} · ${nf(dy(m))} days, ${d1(pd(m))} a day · ${by === 'iot' ? 'sprayed' : 'IoT'}&nbsp;${af(oth(m))}</em></span>`,
         'mlp',
       );
     return `<div class="gr">${t.join('')}${pn(12, hd('Top 10 machines', `${bn}, ${span}. ${nf(W.ran)} of ${nf(A.n)} machines have sprayed. Open one for everything about it.`, tg + csv('top')) + list({ cols, nodes: L.map(m => ({ l: 'm', r: m })), min: 980, mline: ml }))}${nt(`Days = days with ${by === 'iot' ? 'IoT acres' : 'acres sprayed'} to ${dD()}. Per day = ${by === 'iot' ? 'IoT acres' : 'acres'} ÷ those days.`)}</div>`;
@@ -3480,7 +3485,8 @@ export function createField(live) {
           .sort((a, b) => a.k - b.k)[0];
         return c && { q, b: c.b, k: c.k };
       })
-      .filter(Boolean);
+      .filter(Boolean)
+      .sort((a, b) => b.q.n - b.q.y - (a.q.n - a.q.y) || a.k - b.k);
   }
   function pgFocus() {
     if (!wmGeo()) return skel('the district map', null);
@@ -3588,7 +3594,7 @@ export function createField(live) {
         .map((p, i) => {
           const o = S.fcO === p.key,
             nm = wpPer(p.name);
-          return `<div class="ci"><span class="rk">${i + 1}</span>${bt('fco', p.key, `<b>${esc(nm)} ${ic(o ? 'up' : 'ch', 13)}</b><em>${esc(p.terr.slice(0, 2).join(', '))}${p.terr.length > 2 ? ` +${p.terr.length - 2}` : ''}${wh === 'ci' && p.am ? ' · AM ' + esc(wpPer(p.am).split(' ')[0]) : ''}</em>`, 'ftn', `aria-expanded="${o}"`)}${mob ? `<span class="cix" style="width:auto"><b style="font-size:16px">${nf(Math.round(p.w))}</b> ac<em>${nf(p.st.length)} of ${nf(p.n)} stopped</em></span>` : `<span class="cix"><b>${nf(p.st.length)}</b> of ${nf(p.n)}<em>stopped</em></span><span class="ftv"><b>${nf(Math.round(p.w))}</b> ac</span>`}${tel(pTel(p), ic('ph', 16), 'call', nm) || '<i class="call no"></i>'}</div>${o ? `<div class="cio">${mL(p.st)}${p.st.length > 8 ? `<em>and ${nf(p.st.length - 8)} more in the list below</em>` : ''}</div>` : ''}`;
+          return `<div class="ci"><span class="rk">${i + 1}</span>${bt('fco', p.key, `<b>${esc(nm)}&nbsp;${ic(o ? 'up' : 'ch', 13)}</b><em>${esc(p.terr.slice(0, 2).join(', '))}${p.terr.length > 2 ? ` +${p.terr.length - 2}` : ''}${wh === 'ci' && p.am ? ' · AM ' + esc(wpPer(p.am).split(' ')[0]) : ''}</em>`, 'ftn', `aria-expanded="${o}"`)}${mob ? `<span class="cix" style="width:auto"><b style="font-size:16px">${nf(Math.round(p.w))}</b> ac<em>${nf(p.st.length)} of ${nf(p.n)} stopped</em></span>` : `<span class="cix"><b>${nf(p.st.length)}</b> of ${nf(p.n)}<em>stopped</em></span><span class="ftv"><b>${nf(Math.round(p.w))}</b> ac</span>`}${tel(pTel(p), ic('ph', 16), 'call', nm) || '<i class="call no"></i>'}</div>${o ? `<div class="cio">${mL(p.st)}${p.st.length > 8 ? `<em>and ${nf(p.st.length - 8)} more in the list below</em>` : ''}</div>` : ''}`;
         })
         .join(
           '',

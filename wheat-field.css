@@ -352,9 +352,6 @@
 }
 #app :where(.x) .ftn em {
   font-size: 12.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #app :where(.x) .ftb {
   flex: 1;
@@ -667,7 +664,12 @@
   display: flex;
   align-items: center;
   gap: 26px;
-  flex-wrap: wrap;
+}
+#app :where(.x) .hb1 > * {
+  flex: none;
+}
+#app :where(.x) .hb1 > .sp {
+  flex: 1 1 0;
 }
 #app :where(.x) .lgo {
   display: flex;
@@ -789,7 +791,14 @@
   gap: 7px;
   font-size: 13px;
 }
+#app :where(.x) .lv0 .lvt {
+  white-space: nowrap;
+}
+#app :where(.x) .lv0 s {
+  text-decoration: none;
+}
 #app :where(.x) .lv0 i {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -2086,13 +2095,20 @@
   gap: 10px 8px;
   margin-top: 10px;
 }
+/* each figure is two rows, its label and its value; the rows are shared across the line (subgrid), so a label that
+   takes two lines on a narrow phone does not push its own figure below its neighbours' */
+#app :where(.x) .fg > div {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  row-gap: 0;
+  align-content: start;
+}
 #app :where(.x) .fg .cl0 {
   display: block;
+  align-self: end;
   font-size: 12.5px;
   line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #app :where(.x) .fg .wd1 {
   grid-column: span 2;
@@ -2115,8 +2131,8 @@
   flex-wrap: wrap;
   gap: 0 6px;
 }
-#app :where(.x) .fg > div > b,
-#app :where(.x) .fg > div > span {
+#app :where(.x) .fv > b,
+#app :where(.x) .fv > span {
   font-size: 16px;
 }
 #app :where(.x) .fg .wd2 {
@@ -2163,9 +2179,6 @@
 #app :where(.x) .mlp em {
   display: block;
   font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #app :where(.x) .mlp .r {
   flex: none;
@@ -2270,6 +2283,7 @@
 }
 #app :where(.x).mob .ln2 {
   max-width: 100%;
+  white-space: normal;
   font-size: 14.5px;
 }
 #app :where(.x).mob .ln2 em {
@@ -3108,10 +3122,6 @@
     flex-wrap: wrap;
   }
 }
-#app :where(.x) .wd1 .cl0,
-#app :where(.x) .fgs .cl0 {
-  white-space: normal;
-}
 #app :where(.x) button.ml .og {
   display: inline;
   white-space: nowrap;
@@ -3132,6 +3142,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* the header keeps one row at every width: below 1500px a status longer than "Live · 9:28 am" goes on two short lines */
+@media (max-width: 1500px) {
+  #app :where(.x).dsk .lv0 .lvt.lvw {
+    display: grid;
+    line-height: 1.3;
+  }
+  #app :where(.x).dsk .lv0 .lvw s {
+    display: none;
+  }
+}
 @media (max-width: 1330px) {
   #app :where(.x).dsk .hb1 {
     gap: 16px;
@@ -3151,7 +3171,7 @@
     justify-content: center;
   }
 }
-@media (max-width: 1130px) {
+@media (max-width: 1200px) {
   #app :where(.x).dsk .lgo span {
     display: none;
   }

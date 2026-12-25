@@ -15527,7 +15527,7 @@ function motionAfterRender(wasLoading){
    logins use the same builders, and the admin falls back to them if the two files cannot load. Bump FIELD_V whenever either
    file changes. They are left out of sw.js's PRECACHE on purpose (every login installs that list): the worker keeps them once
    the admin has opened the console online. On localhost only, ?look=classic shows the old pages, to compare a figure. */
-const FIELD_V = 1, FIELD = { ui:null, loading:false, failed:false };
+const FIELD_V = 2, FIELD = { ui:null, loading:false, failed:false };
 const FIELD_OFF = (H=>(H==='localhost'||H==='127.0.0.1') && new URLSearchParams(location.search).get('look')==='classic')(location.hostname);
 const fieldWanted = () => isWheat() && isAdmin() && !FIELD_OFF && !FIELD.failed;
 const fieldOn = () => !!FIELD.ui && fieldWanted();
