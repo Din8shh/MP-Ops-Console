@@ -422,8 +422,8 @@ const PROJECTS = {
             // Dry run km per machine per day (2026-11-24) — a TEMPORARY sheet's "dry run kms" tab; the programme shares the real one later,
             // and only this line changes (columns are read by name). Wheat admin's Dry run page; see wdrBuild.
             dry:{ sheetId:'1DSy4Umd5WK8nZDcIrRkv14M6_gdFGNNUOkqTLrBXab4', gid:'1048970885', name:'IOT acres FY 25-26' },
-            home:'wplan', views:['wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim'], bar:['wplan','w500','wterr','wam','wfo','wmap','wtop','w250','wbd','wmc','wdr','wcum','wsim'],
-            only:['fo','retailer','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim'], kharifTabs:false,
+            home:'wplan', views:['wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','wfocus','wimp'], bar:['wplan','w500','wterr','wam','wfo','wmap','wtop','w250','wbd','wmc','wdr','wcum','wsim'],
+            only:['fo','retailer','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','wfocus','wimp'], kharifTabs:false,
             head:sc=>`Wheat Spray Operations · ${sc==='India'?'North':sc}`, sub:'Wheat Spray Programme · Haryana · Punjab',
             mHead:sc=>`Wheat Spray · ${sc==='India'?'North':sc}`, mSub:'Wheat North · AFS' },
   // India machine map (2026-12-15): ONE page, the India machine map (`imap`), behind its own PIN (0808) for people who
@@ -2719,11 +2719,12 @@ const wSees = () => isAdmin() || wTeam();
 // 'mpprod' is the exception to that constraint rather than a breach of it: its tab holds Madhya Pradesh and
 // nothing else, and it renders NO state picker, so it cannot widen anybody's scope. It is safe to grant to a
 // state-locked MP login, and is granted to exactly those two plus leadership.
-const GATED_VIEWS = ['imap','insights','tables','am','leader','pending','snake','product','recap','mpprod','fo','retailer','iotteam','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','iotci','iotcia','iotam'];   // iotci / iotcia: the North CI page (role iotci + IoT head)   // wplan / wterr: Wheat's Retailer and Territory summaries, Wheat admin only   // iotteam: the IoT head's (admin) team overview
+const GATED_VIEWS = ['imap','insights','tables','am','leader','pending','snake','product','recap','mpprod','fo','retailer','iotteam','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','wfocus','wimp','iotci','iotcia','iotam'];   // iotci / iotcia: the North CI page (role iotci + IoT head)   // wplan / wterr: Wheat's Retailer and Territory summaries, Wheat admin only   // iotteam: the IoT head's (admin) team overview
 function roleHidesView(view){
   // The PROJECT is the outer gate and runs first, so it binds admin too: a Wheat login never sees a Kharif-tab
   // view, and the Wheat-only views never appear under Kharif.
   if(projectHidesView(view)) return true;
+  if((view==='wfocus'||view==='wimp') && !fieldWanted()) return true;   // Where to focus / How to improve exist in the Field look only
   // "Didn't run" is the field logins' home (plan M3): their own machines that did not run, with whom to ring.
   // Kharif only; admin reads the same set through Machines + the Health filter.
   if(view==='norun') return curProject().id!=='kharif' || !['upl','swal'].includes(GATE.cur&&GATE.cur.role);
@@ -2740,10 +2741,10 @@ function roleHidesView(view){
 }
 // Views that render their OWN controls and so drop the shared machine filter bar + KPI strip (desktop) and the
 // weather banner + KPI cards (mobile): the standalone rollup/insight pages.
-const CHROMELESS = new Set(['imap','insights','snake','product','recap','mpprod','leader','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','iotci','iotcia','iotam','iottamper','iotrisk','iotdry','iotteam']);
+const CHROMELESS = new Set(['imap','insights','snake','product','recap','mpprod','leader','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','wfocus','wimp','iotci','iotcia','iotam','iottamper','iotrisk','iotdry','iotteam']);
 // Pages with no machine rows behind them (Wheat plan, the IoT pages): the machine search and the phone's filter
 // button go, because neither can reach anything on them.
-const OWN_PAGES = new Set(['imap','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','iotci','iotcia','iotam','iottamper','iotrisk','iotdry','iotteam']);
+const OWN_PAGES = new Set(['imap','wplan','wterr','wam','wfo','wmap','wtop','w500','w250','wbd','wmc','wdr','wcum','wsim','wfocus','wimp','iotci','iotcia','iotam','iottamper','iotrisk','iotdry','iotteam']);
 function roll(list){
   const o={deployed:list.length,upl:0,swal:0,open:0,Active:0,Idle:0,Breakdown:0,target:0,achieved:0,mtd:0,acresY:0,iotAcresY:0,pinged:0,opMappedCount:0};
   list.forEach(m=>{ o[m.org==='UPL'?'upl':m.org==='SWAL'?'swal':'open']++;
@@ -3724,14 +3725,14 @@ const navBtn = (act,icon,active) => `<button data-act="view" data-view="${act}" 
 const NAV_TITLE = { insights:'Insights', map:'Map', imap:'India machine map', tables:'Territories', machines:'Machines', weather:'Weather', norun:'Didn’t run',
   am:'Area managers', bm:'Business managers', pending:'Pending deployment', recap:'Daily recap', leader:'Leaders',
   product:'Products', mpprod:'MP products', snake:'Cumulative acres', fo:'Field officers', retailer:'Retailers', wplan:'Retailer summary', wterr:'Territory summary', wam:'Area manager summary', wfo:'TM · FO summary', wmap:'Machine map', wtop:'Top 10 machines', w500:'500 acres by 5 Dec', w250:'Acre target', wbd:'Breakdowns', wmc:'Machine summary', wdr:'Dry run', wcum:'Cumulative acres', wsim:'Season simulator',
-  iottamper:'Potential tamper cases', iotrisk:'At risk machines', iotdry:'Dry run cases', iotteam:'IoT team overview', iotci:'Needs attention', iotcia:'Acres sprayed', iotam:'My CIs' };
+  iottamper:'Potential tamper cases', iotrisk:'At risk machines', iotdry:'Dry run cases', iotteam:'IoT team overview', iotci:'Needs attention', iotcia:'Acres sprayed', iotam:'My CIs', wfocus:'Where to focus', wimp:'How to improve' };
 // The word under each rail icon: short enough for a 64px button at 9.5px. One word where the title is long.
 // ONE NAME TABLE (plan I4). NAV_TITLE is the full name — page heading, browser title, the phone's All pages sheet.
 // RAIL_LBL is the SHORT form, used only where room is tight (desktop rail, phone tab bar, phone header), and it is
 // the same short form in all three. M_VIEWS takes its labels from here.
 const RAIL_LBL = { insights:'Insights', map:'Map', imap:'India map', tables:'Territories', machines:'Machines', weather:'Weather', am:'AMs', bm:'BMs', norun:'Didn’t run',
   pending:'Pending', recap:'Recap', leader:'Leaders', product:'Products', mpprod:'MP products', snake:'Cumulative', fo:'FOs',
-  retailer:'Retailers', wplan:'Retailers', wterr:'Territories', wam:'AMs', wfo:'FOs', wmap:'Map', wtop:'Top 10', w500:'500 Drive', w250:'Acre target', wbd:'Breakdowns', wmc:'Machines', wdr:'Dry run', wcum:'Cumulative', wsim:'Simulator', iottamper:'Potential tamper', iotrisk:'At risk', iotdry:'Dry run', iotteam:'Team', iotci:'Needs attention', iotcia:'Acres', iotam:'My CIs' };
+  retailer:'Retailers', wplan:'Retailers', wterr:'Territories', wam:'AMs', wfo:'FOs', wmap:'Map', wtop:'Top 10', w500:'500 Drive', w250:'Acre target', wbd:'Breakdowns', wmc:'Machines', wdr:'Dry run', wcum:'Cumulative', wsim:'Simulator', iottamper:'Potential tamper', iotrisk:'At risk', iotdry:'Dry run', iotteam:'Team', iotci:'Needs attention', iotcia:'Acres', iotam:'My CIs', wfocus:'Where to focus', wimp:'How to improve' };
 // Rail order, in labelled groups (a hairline between them): the project's own pages, then what happened TODAY,
 // then the PEOPLE tables, then the SEASON reading. Insights used to lead the rail; it now leads the Season group.
 // Group names, index for index with RAIL_GROUPS (the first group is the project's own pages and has none).
@@ -15420,7 +15421,7 @@ function mPageScope(view){
     case 'snake':    return state.snState&&state.snState!=='ALL' ? nm(state.snState) : 'All India';
     case 'mpprod':   return state.mpTerr || 'Madhya Pradesh';
     case 'wplan':    return (lock||state.wpSt) ? nm(lock||state.wpSt) : 'HR + PB';
-    case 'wterr': case 'wam': case 'wfo': case 'wmap': case 'wtop': case 'wbd': case 'wmc': case 'w250': case 'w500': return (lock||state.wtSt) ? nm(lock||state.wtSt) : 'HR + PB';
+    case 'wterr': case 'wam': case 'wfo': case 'wmap': case 'wtop': case 'wbd': case 'wmc': case 'w250': case 'w500': case 'wfocus': case 'wimp': return (lock||state.wtSt) ? nm(lock||state.wtSt) : 'HR + PB';
     case 'wdr': return state.wdrSt || 'HR + PB';
     case 'wcum': return state.wsnSt==='HR'||state.wsnSt==='PB' ? nm(state.wsnSt) : 'HR + PB';
     case 'wsim': return state.wsimSt==='HR'||state.wsimSt==='PB' ? nm(state.wsimSt) : 'HR + PB';
@@ -15518,9 +15519,58 @@ function motionAfterRender(wasLoading){
     mxCharts(shown);
   }
 }
+/* ===================== Wheat admin — the "Field" look (approved design, 25 Dec 2026) =====================
+   The Wheat ADMIN (4040) only. Its pages, shell and styles live in wheat-field.js + wheat-field.css, fetched after the PIN
+   like wheat-ly.js, so no other login downloads them or can be changed by them. That file only DRAWS: every figure still
+   comes from this file's own functions (wterrAgg, wplanAgg, w250Agg …), handed over below, and `state`, the data loaders,
+   the history (Back) handling and the CSVs stay here. The old Wheat admin pages stay in this file: the team, state and sales
+   logins use the same builders, and the admin falls back to them if the two files cannot load. Bump FIELD_V whenever either
+   file changes. They are left out of sw.js's PRECACHE on purpose (every login installs that list): the worker keeps them once
+   the admin has opened the console online. On localhost only, ?look=classic shows the old pages, to compare a figure. */
+const FIELD_V = 2, FIELD = { ui:null, loading:false, failed:false };
+const FIELD_OFF = (H=>(H==='localhost'||H==='127.0.0.1') && new URLSearchParams(location.search).get('look')==='classic')(location.hostname);
+const fieldWanted = () => isWheat() && isAdmin() && !FIELD_OFF && !FIELD.failed;
+const fieldOn = () => !!FIELD.ui && fieldWanted();
+async function loadField(){
+  if(FIELD.loading) return; FIELD.loading=true;
+  const link = (href,must) => new Promise((ok,no)=>{ const l=document.createElement('link'); l.rel='stylesheet'; l.href=href; l.onload=ok; l.onerror=()=>must?no(new Error(href)):ok(); document.head.appendChild(l); });
+  link('https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap');   // not waited for: the page reads in the system face until it lands
+  try{
+    const late = new Promise((_,no)=>setTimeout(()=>no(new Error('no answer in 20 s')),20000));
+    const [m] = await Promise.race([Promise.all([import(`./wheat-field.js?v=${FIELD_V}`), link(`./wheat-field.css?v=${FIELD_V}`,true)]), late]);
+    FIELD.ui = m.createField({
+      // live values, and the parts of this file the pages call back into
+      active:fieldOn, render, dataMode:()=>dataMode, lastUpdated:()=>lastUpdated, wLoadTxt, install:()=>pwaBannerHTML(isPhone(),true), loadWsn, loadWly, loadWdr, FOOTNOTE, WFO_APP,
+      state, fmt, realTel, navHref, track, trackView, gateExpired, gateLock, w250Save, w250T, wmcExact, csvCell, histSync, _ovDepth, wmGeo, isPhone,
+      wNrDay, wNrSeason, wtAc, wtLive, wterrAgg, wNrByAgg, wplanAgg, wamAgg, wfoAgg, wtopList, w250Agg, w500Agg, wbdAgg, wmcAgg, wmcKeyOk, wchoroData,
+      wmGroups, wmShown, wmShowOpts, wmShowKey, wsnSeasons, wsnDaily, wsnLastOff, wsnRunData, wsnLbl, wsnDate, wsimModel, wsimScope, wdrAgg, WSN_MCN,
+      WSN_FROM0, WSN_IDX, WSN_N, wsnCurYear, WSIM_STS, WSIM_ORGS, WSIM_MON, wsimLyWin, wsimLyDate, wsimLyDen, wsimAdd, wsimGap, wNoOp, wtkDayN,
+      wtDays, WM_TEST, W_NR, W_MAINT, W_AGE, wMaintDays, wTkOpenDuring, wPing2, wIsYday, wpDate, wPlanF, wDepOk, wDepAll, aliasTerr, WRET_NO_TERR, W_ORGS, wOrgOpts,
+      WT_SORTS, WP_SORTS, WAM_SORTS, WFO_SORTS, WMC_SORTS, W250_SORTS, WBD_SORTS, WDR_SORTS, WMC_SHOW, W_RUND, W250_CAUSES, W250_PRESETS, W250_DEF,
+      W500, W500_LISTS, WDR_ROWS, WDR_FEW, WDR_TRANSPORT, wtopDays, wtopVal, wmcIotDays, wmcLast, wShName, WRET, WTK, WPC, WSN, WLY, WDR, WM,
+      wterrCSV, wplanCSV, wamCSV, wfoCSV, wmcCSV, wtopCSV, w250CSV, w500CSV, wbdCSV, wdrCSV, wNrByCSV, wNoIotCSV,
+    });
+    FIELD.ui.mount(app);
+  }catch(e){ FIELD.failed=true; console.error('[MP-Ops] the Field look did not load, showing the earlier pages:', e); }
+  FIELD.loading=false; render();
+}
+function fieldRender(){
+  const want=fieldWanted(), root=document.documentElement;
+  const tc=document.querySelector('meta[name="theme-color"]'), col=want?'#0D3B2B':'#FFFFFF'; if(tc && tc.content!==col) tc.content=col;
+  if(!want){ delete root.dataset.look; return false; }
+  root.dataset.proj=curProject().id; root.dataset.look='field';
+  if(FIELD.ui){ wDaySync(); FIELD.ui.draw(app); }
+  else{
+    if(!FIELD.loading) loadField();
+    app.innerHTML='<div role="status" style="height:100%;display:grid;place-items:center;background:#E8EEEA;color:#10231B;font:600 15px system-ui,sans-serif">Opening the dashboard…</div>';
+  }
+  helpSync(); addrSync();
+  return true;
+}
 function render(){
   // keep every device off tabs their role no longer exposes — the phone carries all of them now
   if(roleHidesView(state.view)) state.view=homeView();
+  if(fieldRender()) return;   // the Wheat admin's Field look draws its own page (wheat-field.js)
   imRestore();   // leaving the India machine map gives the Kharif maps back their W / H / proj
   // Any change to the filter set restarts the mobile list's paging, so "Load more" can't leave a
   // stale offset applied to a freshly-filtered (and possibly much shorter) result set.
@@ -15565,7 +15615,7 @@ function render(){
    handling (histSync) owns the history ENTRIES; this only rewrites the address of the current one. A typed or
    pasted address is honoured at boot and on hashchange, and `render()`'s role guard still bounces a view the
    login may not see. */
-const VIEW_SLUG = { imap:'india-map', tables:'territories', snake:'cumulative', mpprod:'mp-products', wplan:'retailer-summary', wterr:'territory-summary', wam:'area-managers', wfo:'field-officers', wmap:'machine-map', wtop:'top-machines', w250:'250-acres', w500:'500-drive', wdr:'dry-run', wsim:'simulator', wbd:'breakdowns', wmc:'machines', wcum:'wheat-cumulative',
+const VIEW_SLUG = { imap:'india-map', tables:'territories', snake:'cumulative', mpprod:'mp-products', wplan:'retailer-summary', wterr:'territory-summary', wam:'area-managers', wfo:'field-officers', wmap:'machine-map', wtop:'top-machines', w250:'250-acres', w500:'500-drive', wdr:'dry-run', wsim:'simulator', wbd:'breakdowns', wmc:'machines', wcum:'wheat-cumulative', wfocus:'where-to-focus', wimp:'how-to-improve',
   iottamper:'tamper', iotrisk:'at-risk', iotdry:'dry-run-cases', iotteam:'team', iotci:'needs-attention', iotcia:'ci-acres', iotam:'my-cis', am:'area-managers', bm:'business-managers',
   leader:'leaders', product:'products', fo:'field-officers', recap:'daily-recap', norun:'didnt-run' };
 const slugOf = v => VIEW_SLUG[v]||v;
@@ -15592,6 +15642,7 @@ function scaleChartText(){
   });
 }
 function paint(){
+  if(fieldOn()) return;   // the Field look draws its own maps and charts
   const S=state, mob=S.device==='mobile';
   // ensure the active geometry matches the current state before drawing (no-op for single-state MP → key stays 'MP')
   const needKey=geoKeyForState();
@@ -16050,7 +16101,7 @@ const GATE = {
     // never see a Kharif row, and the Kharif PINs above never see a wheat one (curProject() / projectHidesView()).
     // The admin is role 'admin' so the Plan KPI, Pending and admin columns work INSIDE the project; states '*'
     // here means "every state the project's data holds", which loadData() has already cut to HR + PB.
-    'b411746bdf09bde7f1fe70ddc8fa57241a0cb79d14d6e9c27e598635ca7dae4d': { id:'wh-admin', project:'wheat', role:'admin', org:'Both', allow:['Both','UPL','SWAL','Open'], states:['*'], switchStates:true, label:'Wheat North · Admin' }, // 4040
+    'b411746bdf09bde7f1fe70ddc8fa57241a0cb79d14d6e9c27e598635ca7dae4d': { id:'wh-admin', project:'wheat', role:'admin', org:'Both', allow:['Both','UPL','SWAL','Open'], states:['*'], switchStates:true, home:'wterr', label:'Wheat North · Admin' }, // 4040
     'de650d61f5bd166a91f8ccec3158297db18b9d50eaedca238cd29dc3a214a916': { id:'wh-pb', project:'wheat', role:'wstate', org:'Both', allow:['Both','UPL','SWAL'], states:['PB'], switchStates:false, views:['wplan','wterr','wfo','wmap'], label:'Wheat North · Punjab' }, // 4711
     '459ef54b95078ec14162ab65a269e9179f14488554e29475504b3b25b2f17cb1': { id:'wh-hr', project:'wheat', role:'wstate', org:'Both', allow:['Both','UPL','SWAL'], states:['HR'], switchStates:false, views:['wplan','wterr','wfo','wmap'], label:'Wheat North · Haryana' }, // 4811
     // External SALES teams, one per state. Since 2026-11-25 the state and sales PINs see the TEAM view (wTeam) for both
@@ -16495,10 +16546,10 @@ async function pwaInstall(){
   try{ const r=await p.userChoice; track('pwa_install_prompt',{ outcome:r&&r.outcome }); }catch(_){ }
   render();
 }
-function pwaBannerHTML(ph){
+function pwaBannerHTML(ph, offerOnly){   // offerOnly: just the install offer (the Field look has its own offline strip)
   const strip=(bg,bd,inner)=>`<div style="display:flex;align-items:center;gap:10px;background:${bg};border:1px solid ${bd};border-radius:12px;padding:8px 12px;min-height:52px;margin:${ph?'12px 0 0':'0 0 12px'}">${inner}</div>`;
   let out='';
-  if(!PWA.online) out+=strip('#FBF1DA','#F0DDB0',`<span style="width:8px;height:8px;border-radius:50%;background:#E0A008;flex-shrink:0"></span>
+  if(!PWA.online && !offerOnly) out+=strip('#FBF1DA','#F0DDB0',`<span style="width:8px;height:8px;border-radius:50%;background:#E0A008;flex-shrink:0"></span>
     <div style="flex:1;font-size:12px;color:#5C4A12;line-height:1.35"><b>You're offline.</b> Showing the last data this phone loaded${lastUpdated?` (${E(lastUpdated)} IST)`:''}.</div>`);
   // The offer used to sit at the top of EVERY view until dismissed — ~100px of every page. It is shown on the
   // landing view only; the dismissal persists as before. (The offline strip is different: it is information

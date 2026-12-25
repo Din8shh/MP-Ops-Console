@@ -15,6 +15,8 @@ HTML/CSS/JS + inline-SVG maps. Same deploy shape as `din8shh.github.io/MP-map-vi
   centroids). Reused directly for map geometry.
 - `states/india-full/mapdata.js` — every Indian state / UT as one outline (districts dissolved), for the India machine map.
   Built by `tools/india-full-build.py` from the same udit-001 source as `states/india/` (which holds only the seven programme states).
+- `wheat-field.js` + `wheat-field.css` — the **Wheat admin's pages in the Field look** (see **Wheat admin, the Field look**), loaded
+  by `index.html` for that login only.
 - `bayer/index.html` — the **Bayer partner page**: self-contained, reads Bayer's own workbook (see **Partner pages**).
 - `manifest.webmanifest`, `sw.js`, `icons/` — the PWA (see **PWA** below). `icons/icon.svg` is the source; the PNGs
   were rasterised from it with macOS `qlmanage -t` + `sips` (no ImageMagick here).
@@ -807,7 +809,7 @@ plaintext PIN sits in a trailing comment on each row by convention. Three shapes
 | `admin` | All / UPL / SWAL / Open | all, switchable | all of them |
 | `lead` (leadership) | All / UPL / SWAL | all, switchable | Products, Cumulative, MP products |
 | `upl` / `swal` × 7 states | one, forced | one, locked | MP products (the two **MP** logins only) |
-| **Wheat** `admin` (`wh-admin`, 4040) | All / UPL / SWAL / Open | HR + PB, switchable | the Retailer summary (the only Wheat page while it is rebuilt) |
+| **Wheat** `admin` (`wh-admin`, 4040) | All / UPL / SWAL / Open | HR + PB, switchable | all 13 Wheat pages + Where to focus + How to improve, in the Field look; opens on Territories (`home:'wterr'`) |
 | **Wheat** `wstate` × HR / PB (4811 / 4711) | UPL + SWAL / UPL / SWAL | one, locked | the **team view** (Retailers, Territories, FOs, Map) for both companies — see Wheat team view |
 | **Wheat** `wsales` × HR / PB (4822 / 4722) | UPL + SWAL / UPL / SWAL | one, locked | same as `wstate` |
 | **Wheat** `wteam` (company teams): HR UPL 4831 · HR SWAL 4832 · PB UPL 4731 · PB SWAL 4732 | one, forced | one, locked | Retailers, Territories, FOs in the **team form** (see Wheat team view), + Map (territory acres map only, 2026-11-04) |
@@ -1500,6 +1502,37 @@ are unreachable and can be deleted).
 - The Territory / AM / Map strip left the design's Map KPI grid on 2026-10-30: it is now the Machines and Acres pieces (see the
   Territory page's notes). Wheat has no last season, so the season tile shows % of plan with no direction to colour.
 - Every Wheat phone page ends in a "Next · <page>" row (`M_NEXT`: Retailers → Territories → Map → Retailers).
+
+## Wheat admin, the Field look (approved by Dinesh 2026-12-25)
+The Wheat ADMIN login (4040) wears its own design: dark green top bar with tabs (Daily · Where to focus · How to improve ·
+Performance · Season), orange lead card, Onest. The 13 pages keep every metric, filter, column, sort and CSV; two pages are new.
+**Every other login (Wheat teams, state, sales, Kharif, IoT, Bayer, 0808) is untouched and must stay so.**
+- **`wheat-field.js` only DRAWS.** `index.html` keeps the state, loaders, aggregates (`wterrAgg`, `wplanAgg`, `w250Agg` …), CSVs and Back
+  handling, and hands them over in `loadField()` → `createField({…})`. A new figure goes into the aggregate in `index.html`, so the
+  team pages and the CSV agree; a helper the module needs must be added to BOTH the `createField({…})` list and the module's destructuring.
+- **The switch is `fieldRender()`**, the first thing `render()` does after the role guard. `fieldWanted()` = Wheat + admin; if the two
+  files do not load in 20 s, `FIELD.failed` shows the classic Wheat admin pages, which is why those builders stay (the team
+  logins use most of them too). **`?look=classic` on localhost shows the classic pages**: compare a figure there before trusting a change.
+- **Bump `FIELD_V` whenever either file changes.** The files are deliberately NOT in `sw.js`'s `PRECACHE` (every login installs that
+  list); the worker keeps them after the admin's first online open, so offline still works.
+- **Two click attributes.** `data-fa` runs this module's own `ACT` table; `data-act` (helper `ba()`) runs `index.html`'s click
+  handler. An action name must exist once: the simulator once added a second `pin` and the map's pins went dead.
+- **CSS**: every rule is `#app :where(.x) …`; overlays sit in a sibling `.x.ovr`. The phone scroller is a flex column, so its children
+  need `flex-shrink:0` (without it the filter row collapsed to 16px). Phone minimums as elsewhere: 44px targets, 16px fields, 12.5px text.
+- **The phone layout also serves tablets and a phone on its side**: chart widths go through `mw()`, which adds the extra width, or the
+  chart's text grows with the card. A width change redraws; a height change (keyboard) does not.
+- **The desktop header is ONE row at every width.** Nothing in it wraps; under 1500px a status longer than "Live · 9:28 am" goes on two short lines
+  (`.lvw`), and under 1200px the name beside the logo and the New marks go. A wider menu item needs the widths re-checked in the "not answering" state.
+- **Where to focus** (`wfocus`, `#/where-to-focus`): the machines that did not run on the day, one bucket each — Fix (ticket open) → Staff (no
+  operator) → Use — the SAME test as `wNrDay` with No ping and Other joined as Use. Worth of a machine = its own IoT acres a running day × the share
+  of machines in its territory that ran in the last 3 days (the state's share if it has no territory). An estimate, and the page says so.
+- **How to improve** (`wimp`, `#/how-to-improve`): the gap to last season split into fewer machines · days each · acres a day (seasons tab,
+  booked acres, 423 machines vs `WSN_MCN`), a what-if, and actions by acres. The gap and what-if cards follow only the State filter and say so.
+- **Two figures differ from the classic pages on purpose** (approved with the design): Cumulative's acres per machine divides by EVERY programme
+  machine, Bayer included (423), because the seasons tab's acres include Bayer; and 500 Drive reads as finished after 5 Dec.
+- "No ping" is shown as a stopped FEED when the newest ping on the sheet is older than two days (`pingDead`): it stopped for every machine on 16 Nov.
+- Checked 2026-12-25 on that morning's sheet: figures against the classic pages under nine filter settings; the other logins' pages compared as
+  HTML with `main`, identical.
 
 ## IoT device monitoring (project `iot`, added 2026-10-15)
 A third PIN-picked project, for the IoT team rather than a programme: three state technicians and the IoT head they
