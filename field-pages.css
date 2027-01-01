@@ -72,3 +72,4 @@
 #app .x.dsk .imc{position:absolute;left:14px;top:14px;width:330px;max-height:calc(100% - 28px);box-shadow:0 10px 30px rgba(16,35,27,.22);z-index:3}
 #app .x.mob .imc{background:var(--bg,#e8eeea);margin-top:12px}
 #app .x .iml{overflow:auto;max-height:380px}
+#app .x .imc .pr .tag{flex:none}#app .x .imc .cb{justify-content:center}
