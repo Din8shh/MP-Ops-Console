@@ -4523,7 +4523,13 @@ function chartFilename(kind){
 // isn't on screen (no data).
 function buildChartExportSVG(kind){
   const svgId = kind==='trend'?'trendSvg' : kind==='apmper'?'apmperSvg' : kind==='apmmcn'?'apmmcnSvg' : 'snakeSvg';
-  const svg=document.getElementById(svgId); if(!svg||!svg.viewBox||!svg.viewBox.baseVal) return null;
+  let svg=document.getElementById(svgId);
+  if(!svg){   // the Field look draws its own charts, so the picture is drawn here from the same builders
+    const c=state.snState||'ALL', a=state.snFrom, b=state.snTo, box=document.createElement('div');
+    box.innerHTML=(kind==='trend'?buildTrendSVG(c,[10,15,30].includes(state.snTrendWin)?state.snTrendWin:30,false):svgId==='snakeSvg'?buildSnakeSVG(c,a,b,false):buildApmSVG(c,a,b,false,kind==='apmmcn'?'mcn':'per')).svg||'';
+    svg=box.querySelector('svg');
+  }
+  if(!svg||!svg.viewBox||!svg.viewBox.baseVal) return null;
   const W=svg.viewBox.baseVal.width, H=svg.viewBox.baseVal.height, headerH=64, pad=18;
   const code=state.snState||'ALL', regionName = code==='ALL' ? 'All India' : (STATE_NAMES[code]||code);
   let title, items;
@@ -4964,7 +4970,7 @@ function buildMonthExport(id){
   }
   return null;
 }
-function downloadCard(id){
+function downloadCard(id, file){
   const host=document.getElementById(id);
   const xml=id.indexOf('mo-')===0 ? buildMonthExport(id) : buildWeekExport(id);
   if(!xml){ console.warn('card export: nothing to render for', id); return; }
@@ -4976,7 +4982,7 @@ function downloadCard(id){
     ctx.drawImage(img,0,0,cv.width,cv.height);
     cv.toBlob(blob=>{ if(!blob){ console.error('card export: toBlob failed'); return; }
       const a2=document.createElement('a'); a2.href=URL.createObjectURL(blob);
-      a2.download=`MP-Ops_${((host&&host.dataset.file)||id).replace(/[^A-Za-z0-9._-]+/g,'-')}.png`;
+      a2.download=`MP-Ops_${(file||(host&&host.dataset.file)||id).replace(/[^A-Za-z0-9._-]+/g,'-')}.png`;
       document.body.appendChild(a2); a2.click(); setTimeout(()=>{ URL.revokeObjectURL(a2.href); a2.remove(); },1500);
     },'image/png');
   };
@@ -7106,7 +7112,10 @@ function insProdTrend(A,win){
         out.priorShort=`the feed starts ${insWeekLabel(new Date(from+'T00:00:00'))}`;
       }
     }
-  } else {
+  }
+  // No period asked for, or one the feed does not reach at all: the last seven days on the feed stand in. Without this
+  // a week or month past the feed's end had no period total and no last-seven total either, and the card read "NaN".
+  if(!out.win){
     out.last7=series.slice(-7).reduce((s,p)=>s+p.v,0);
     out.prior7=series.slice(-14,-7).reduce((s,p)=>s+p.v,0);
     out.trend = out.prior7 ? out.last7/out.prior7*100-100 : null;
@@ -14033,7 +14042,8 @@ function recapViewHTML(v){ return `<section style="padding:18px 22px">${recapBod
 // Yesterday recap — a read-only daily briefing that FUSES both datasets: machine rows (Sheet1 → ROWS) for who
 // ran / where / how much, and the Product data tab (PROD) for the top product + crop. All-India, independent of
 // the machine filter bar AND the global Yesterday/Today toggle — it is pinned to yesterday (m.acresY / PROD.yday).
-function recapBodyHTML(mob){
+/* What ran yesterday and what was sprayed: one set of figures for the recap page in both looks. */
+function recapAgg(){
   const M=ROWS;
   // ---- machine side (pinned to acresY = yesterday) ----
   const ran=M.filter(m=>m.acresY>0), ranY=ran.length, deployed=M.length;
@@ -14047,7 +14057,6 @@ function recapBodyHTML(mob){
   const activeStates=states.filter(s=>s.ran>0).length, topState=states[0];
   const sMax=states.reduce((m,s)=>Math.max(m,s.acres),1);
   // ---- product side (all-India, PROD.yday) — lazy-load if this is the first view that needs it ----
-  if(!PROD.loaded && !PROD.loading && !PROD.error) setTimeout(loadProduct,0);
   const pReady=PROD.loaded; let topProduct=null, topCrop=null, prodTotY=0, upY=0, swY=0, prodList=[], cropList=[];
   if(pReady){
     const B={}, Cr={};
@@ -14060,6 +14069,11 @@ function recapBodyHTML(mob){
     cropList=Object.values(Cr).map(c=>({...c,total:c.UPL+c.SWAL})).sort((a,b)=>b.total-a.total);
     topProduct=prodList[0]; topCrop=cropList[0];
   }
+  return { ranY, deployed, acresY, bdY, ranUpl, ranSwal, ranOpen, states, activeStates, topState, sMax, pReady, topProduct, topCrop, prodTotY, upY, swY, prodList, cropList };
+}
+function recapBodyHTML(mob){
+  if(!PROD.loaded && !PROD.loading && !PROD.error) setTimeout(loadProduct,0);
+  const { ranY, deployed, acresY, bdY, ranUpl, ranSwal, ranOpen, states, activeStates, topState, sMax, pReady, topProduct, topCrop, prodTotY, upY, swY, prodList, cropList }=recapAgg();
   // ---- shared bits ----
   const cc=c=>c==='UPL'?C.orange:C.green, cInk=c=>c==='UPL'?C.orangeD:C.greenD;
   const chip=c=>`<span style="display:inline-block;padding:1px 7px;border-radius:5px;font-size:9.5px;font-weight:700;letter-spacing:.03em;background:${c==='UPL'?C.softO:C.softG};color:${cInk(c)}">${c}</span>`;
@@ -15529,7 +15543,7 @@ function motionAfterRender(wasLoading){
    the admin has opened the console online. On localhost only, ?look=classic shows the old pages, to compare a figure. */
 const FIELD_V = 3, FIELD = { ui:null, loading:false, failed:false };
 const FIELD_OFF = (H=>(H==='localhost'||H==='127.0.0.1') && new URLSearchParams(location.search).get('look')==='classic')(location.hostname);
-const FIELD_MOD = { wheat:'field-teams' };   // one page file per programme
+const FIELD_MOD = { wheat:'field-teams', kharif:'field-kharif' };   // one page file per programme
 const fieldWanted = () => !!GATE.cur && !!FIELD_MOD[curProject().id] && !FIELD_OFF && !FIELD.failed;
 const fieldOn = () => !!FIELD.ui && fieldWanted();
 async function loadField(){
@@ -15565,6 +15579,15 @@ function fieldLive(id,q){
   const more={
     wheat:()=>({ WRET, WM, wIsYday, wDayWord, wDayHead, wtDays, wtAc, wTeamTree, wTeamFigs, wTeamBrk, wTeamSorts, wStageWord, wSwal, WTEAM_TGT, wterrAgg, wchoroData, wcCount, WM_TEST,
       wmShowOpts, wmShowKey, wmShown, wmTone, wmGeo, WRET_NO_TERR, wLoadTxt, aliasTerr }),
+    kharif:()=>({ vals, getF, roll, hstate, acD, isPlaceholder, phName, phLast, planScope, planTotals, opRank, gateDefaultOrg, isAdmin, roleHidesView, ensureGeo, GEO_CACHE, rainOf, wxDayLabel, wxDayDate,
+      weather, dataDayTxt, acresBand, ACRE_GLOSS, SNAKE, SNAKE_FYS, snakeDenseFor, snakeTodayOff, snakeOffLabel, iotMapHref, CONTEST, oplbPretty, helpOpen, helpAllowed,
+      // the season pages: each tab's loader, its figures and its picture exports
+      recapAgg, insAgg, insSignals, INS_SIG, insDaySignals, insDayAgg, INS_DAY, insWeekAgg, insWeekWindow, insMonthAgg, insMonthWindow, insMonthISO, insISO, insWeekProducts, insMonthProducts, insWeekSegments, insMonthSegments,
+      insMonthSrc, insMonthPaste, insTxRange, insProdTrend, INS_STATES, INS_SEGS, INS_TERR_MIN, INS_MON_FULL, insJunkTerr, insMach, wkpDated, wkpShiftNote, wkpSourceNote, wkpRangeLabel, monSourceNote, monSettled,
+      monRefused, monResolve, SNAKE_LEN, snakeOffToDate, snakeDateToOff, apmSplit, apmSeriesFor, APM, PROD, TX, WKP, MON, MPP, OPLB, productAgg, mppAgg, oplbA, oplbCiBoard, scLangs, SC_M, gateDefaultState,
+      loadSnake, loadApm, loadProduct, loadTx, loadWkp, loadMon, loadMPProduct, loadOplb,
+      coordLook:(st,n)=>{ const C=(GEO_CACHE[st]||{}).COORDS||{}, k=String(n||'').trim().toLowerCase(); return C[n] || C[Object.keys(C).find(x=>x.toLowerCase()===k)]; },   // a territory's point, in any casing
+      get ROWS(){ return ROWS; }, get ALL_ROWS(){ return ALL_ROWS; }, get WX(){ return WX; } }),
   }[id];
   return Object.defineProperties(base, Object.getOwnPropertyDescriptors(more?more():{}));
 }
@@ -15843,7 +15866,7 @@ app.addEventListener('click', e=>{
     case 'apmretry':   APM.loaded=false;   APM.error=false;   loadApm();   break;
     case 'snTrendWin': setState({snTrendWin:+el.dataset.win||30}); break;
     case 'dlChart': downloadChart(el.dataset.kind); break;
-    case 'dlcard': downloadCard(el.dataset.id); track('week_card_export',{card:el.dataset.id}); break;
+    case 'dlcard': downloadCard(el.dataset.id, el.dataset.file); track('week_card_export',{card:el.dataset.id}); break;
     case 'lbcard': downloadShareCard(el.dataset.st||'', el.dataset.lang||'en'); break;
     case 'lbposter': downloadPoster(el.dataset.st||'', el.dataset.lang||'en'); break;
     case 'pmco': setState({pmCo:el.dataset.co}); track('product_company',{co:el.dataset.co}); break;
@@ -16363,7 +16386,7 @@ function helpMount(){
 // Show/hide only — called from render(), so it must stay this cheap.
 function helpSync(){
   const fab=document.getElementById('helpFab'); if(!fab) return;
-  const on=helpAllowed();
+  const on=helpAllowed() && !fieldOn();   // the new look has its own button
   fab.style.display = on ? 'flex' : 'none';
   // clear the phone's bottom nav (52px + the home indicator); on desktop just sit off the footnote strip
   fab.style.bottom = isPhone() ? 'calc(env(safe-area-inset-bottom) + 64px)' : '26px';

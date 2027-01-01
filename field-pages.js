@@ -265,7 +265,7 @@ export async function createPages(live) {
     toast: t => toast(t),
     draw: () => live.render(),
   };
-  /* ---- filters: {k, l, val, set, opts, cur, multi, day:{lo, hi, cur, yday}, more:true} ---- */
+  /* ---- filters: {k, l, val, set, opts, cur, multi, day:{lo, hi, cur, yday, lab}, more:true} ---- */
   const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const isOn = (f, v) => (f.multi ? f.cur.includes(v) : String(v) === String(f.cur));
   function calend(f) {
@@ -280,7 +280,7 @@ export async function createPages(live) {
       nx = m === 12 ? `${y + 1}-01` : `${y}-${p2(m + 1)}`,
       yd = f.day.yday || hi,
       on = cur === yd;
-    return `<div class="cal">${bt('flt', f.k + '|', (on ? ic('ok', 16) : '') + '<span>Yesterday</span><em>' + dt(yd) + '</em>', 'op' + (on ? ' on' : ''))}<div class="calh">${bt('cal', pv, ic('lt', 18), '', `aria-label="Month before"${pv < lo.slice(0, 7) ? ' disabled' : ''}`)}<span>${MON[m - 1]} ${y}</span>${bt('cal', nx, ic('rt', 18), '', `aria-label="Month after"${nx > hi.slice(0, 7) ? ' disabled' : ''}`)}</div><div class="calg">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<em>${d}</em>`).join('')}${'<i></i>'.repeat((w + 6) % 7)}${Array.from(
+    return `<div class="cal">${bt('flt', f.k + '|', (on ? ic('ok', 16) : '') + `<span>${f.day.lab || 'Yesterday'}</span><em>` + dt(yd) + '</em>', 'op' + (on ? ' on' : ''))}<div class="calh">${bt('cal', pv, ic('lt', 18), '', `aria-label="Month before"${pv < lo.slice(0, 7) ? ' disabled' : ''}`)}<span>${MON[m - 1]} ${y}</span>${bt('cal', nx, ic('rt', 18), '', `aria-label="Month after"${nx > hi.slice(0, 7) ? ' disabled' : ''}`)}</div><div class="calg">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<em>${d}</em>`).join('')}${'<i></i>'.repeat((w + 6) % 7)}${Array.from(
       { length: n },
       (_, i) => {
         const d = `${y}-${p2(m)}-${p2(i + 1)}`;
@@ -305,7 +305,7 @@ export async function createPages(live) {
   const few = f => f.multi || (f.opts && f.opts.length <= 4 && f.opts.every(o => o[1].length < 15));
   const fldS = f =>
     f.day
-      ? `<div class="fl"><label>${f.l}</label><div style="display:grid;grid-template-columns:auto 1fr;gap:8px">${bt('flt', f.k + '|', 'Yesterday', 'cb yb' + (f.day.cur === (f.day.yday || f.day.hi) ? '' : ' lt'))}${kit.dtI(`data-fa="fsel" data-k="${f.k}" min="${f.day.lo}" max="${f.day.hi}" aria-label="Pick a day"`, f.day.cur, '100%')}</div></div>`
+      ? `<div class="fl"><label>${f.l}</label><div style="display:grid;grid-template-columns:auto 1fr;gap:8px">${bt('flt', f.k + '|', f.day.lab || 'Yesterday', 'cb yb' + (f.day.cur === (f.day.yday || f.day.hi) ? '' : ' lt'))}${kit.dtI(`data-fa="fsel" data-k="${f.k}" min="${f.day.lo}" max="${f.day.hi}" aria-label="Pick a day"`, f.day.cur, '100%')}</div></div>`
       : few(f)
         ? `<div class="fl"><span class="lb">${f.l}</span><span class="seg">${f.opts.map(([v, t]) => bt('flt', f.k + '|' + v, esc(t), isOn(f, v) ? 'on' : '', `aria-pressed="${isOn(f, v)}"`)).join('')}</span></div>`
         : `<div class="fl"><label>${f.l}<select data-fa="fsel" data-k="${f.k}"${f.off ? ' disabled' : ''} style="margin-top:6px">${f.opts.map(([v, t]) => `<option value="${esc(v)}"${isOn(f, v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>${f.off ? `<em style="font-size:12.5px">${f.off}</em>` : ''}</div>`;
@@ -322,7 +322,7 @@ export async function createPages(live) {
         `<div>${bt('menu', id, `<span><em>${l}</em>${esc(v)}</span>${ic(icn, 15)}`, 'fbt' + (set ? ' set' : ''), `aria-expanded="${U.menu === id}" aria-haspopup="true"`)}${U.menu === id ? `<div class="pop${rt ? ' rt' : ''}"${pop[1] || ''}>${pop[0]}</div>` : ''}</div>`;
     if (!L.length) return '';
     const mset = M.filter(f => f.set);
-    return `<div class="fb">${A.map((f, i) => B('f' + f.k, f.l, f.val, f.set, f.day ? 'cal' : 'ch', [U.menu === 'f' + f.k ? optB(f) : '', ` role="listbox" aria-label="${f.l}"`], i > 2 && i > A.length - 3)).join('')}${M.length ? B('more', 'More filters', mset.length ? mset.map(f => f.val).join(', ') : M.map(f => f.l.replace(/ (manager|officer)$/, '')).join(', '), mset.length, 'ch', [`<div class="mfl">${U.menu === 'more' ? M.map(fldS).join('') : ''}</div>`], 1) : ''}${n || (s && state[s.k]) ? bt('clear', '', ic('x', 15) + 'Clear', 'clr') : ''}</div>`;
+    return `<div class="fb">${A.map((f, i) => B('f' + f.k, f.l, f.val, f.set, f.day ? 'cal' : 'ch', [U.menu === 'f' + f.k ? optB(f) : '', ` role="listbox" aria-label="${f.l}"`], i > 2 && i > A.length - 3)).join('')}${M.length ? B('more', 'More filters', mset.length ? mset.map(f => f.val).join(', ') : M[0].l + (M.length > 1 ? ` and ${M.length - 1} more` : ''), mset.length, 'ch', [`<div class="mfl">${U.menu === 'more' ? M.map(fldS).join('') : ''}</div>`], 1) : ''}${n || (s && state[s.k]) ? bt('clear', '', ic('x', 15) + 'Clear', 'clr') : ''}</div>`;
   }
   /* ---- what the header says about the data: P.stamp() gives [word, detail, colour] ---- */
   const LVC = { live: '#4fe39f', busy: '#ffb066', bad: '#ff8d7a', off: '#b5d1c4' };

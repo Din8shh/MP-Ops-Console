@@ -64,3 +64,4 @@
 #app .x.mob .phd .lv0{flex-wrap:wrap;row-gap:0}#app .x.mob .phd .lvt{min-width:0}
 #app .x .lvs{display:inline-flex;align-items:center;gap:7px}
 @media (max-width:1400px){#app .x.dsk .tt td:first-child b{white-space:normal}}
+#app .x .prb{width:100%;background:none;text-align:left;min-height:44px;cursor:pointer;color:inherit;font:inherit}#app .x .prb:hover,#app .x .prb.on{background:#f1f5f2}#app .x .prb.blk{display:block}#app .x .prb em{display:block}

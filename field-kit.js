@@ -180,7 +180,7 @@ export function createKit({ U, live }) {
       .join('')}</svg>`;
   };
   /* several lines on one time axis: S=[{v:[..],c,w,name}], x labels by index */
-  function lines({ W, H, S, n, x0 = 0, lab, f = af, unit = '', fs = 12.5, max, mark }) {
+  function lines({ W, H, S, n, x0 = 0, lab, f = af, unit = '', fs = 12.5, max, mark, band }) {
     const ax = 22,
       top = 18,
       all = S.flatMap(s => s.v.filter(v => v != null)),
@@ -190,6 +190,7 @@ export function createKit({ U, live }) {
     let o = '';
     for (const g of [m / 2, m])
       o += `<line x1="0" x2="${W}" y1="${Y(g).toFixed(1)}" y2="${Y(g).toFixed(1)}" class="gl"/><text x="0" y="${(Y(g) - 4).toFixed(1)}" class="ax" font-size="${fs}">${f(g)}${g === m && unit ? ' ' + unit : ''}</text>`;
+    if (band) o += `<rect x="${X(band[0]).toFixed(1)}" y="${top}" width="${Math.max(3, X(band[1]) - X(band[0])).toFixed(1)}" height="${H - ax - top}" fill="#f5821f" opacity=".18"/>`;
     if (mark != null)
       o += `<line x1="${X(mark).toFixed(1)}" x2="${X(mark).toFixed(1)}" y1="${top}" y2="${H - ax}" stroke="#54665d" stroke-dasharray="3 4"/>`;
     S.forEach(s => {
