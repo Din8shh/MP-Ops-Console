@@ -15527,18 +15527,20 @@ function motionAfterRender(wasLoading){
    logins use the same builders, and the admin falls back to them if the two files cannot load. Bump FIELD_V whenever either
    file changes. They are left out of sw.js's PRECACHE on purpose (every login installs that list): the worker keeps them once
    the admin has opened the console online. On localhost only, ?look=classic shows the old pages, to compare a figure. */
-const FIELD_V = 2, FIELD = { ui:null, loading:false, failed:false };
+const FIELD_V = 3, FIELD = { ui:null, loading:false, failed:false };
 const FIELD_OFF = (H=>(H==='localhost'||H==='127.0.0.1') && new URLSearchParams(location.search).get('look')==='classic')(location.hostname);
-const fieldWanted = () => isWheat() && isAdmin() && !FIELD_OFF && !FIELD.failed;
+const FIELD_MOD = { wheat:'field-teams' };   // one page file per programme
+const fieldWanted = () => !!GATE.cur && !!FIELD_MOD[curProject().id] && !FIELD_OFF && !FIELD.failed;
 const fieldOn = () => !!FIELD.ui && fieldWanted();
 async function loadField(){
   if(FIELD.loading) return; FIELD.loading=true;
   const link = (href,must) => new Promise((ok,no)=>{ const l=document.createElement('link'); l.rel='stylesheet'; l.href=href; l.onload=ok; l.onerror=()=>must?no(new Error(href)):ok(); document.head.appendChild(l); });
   link('https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap');   // not waited for: the page reads in the system face until it lands
   try{
-    const late = new Promise((_,no)=>setTimeout(()=>no(new Error('no answer in 20 s')),20000));
-    const [m] = await Promise.race([Promise.all([import(`./wheat-field.js?v=${FIELD_V}`), link(`./wheat-field.css?v=${FIELD_V}`,true)]), late]);
-    FIELD.ui = m.createField({
+    const late = new Promise((_,no)=>setTimeout(()=>no(new Error('no answer in 20 s')),20000)), q=`?v=${FIELD_V}`, wa=isWheat()&&isAdmin();
+    const [m] = await Promise.race([Promise.all([import(wa?`./wheat-field.js${q}`:`./field-pages.js${q}`), link(`./wheat-field.css${q}`,true).then(()=>wa||link(`./field-pages.css${q}`,true))]), late]);
+    if(!wa) FIELD.ui = await Promise.race([m.createPages(fieldLive(curProject().id,q)), late]);
+    else FIELD.ui = m.createField({
       // live values, and the parts of this file the pages call back into
       active:fieldOn, render, dataMode:()=>dataMode, lastUpdated:()=>lastUpdated, wLoadTxt, install:()=>pwaBannerHTML(isPhone(),true), loadWsn, loadWly, loadWdr, FOOTNOTE, WFO_APP,
       state, fmt, realTel, navHref, track, trackView, gateExpired, gateLock, w250Save, w250T, wmcExact, csvCell, histSync, _ovDepth, wmGeo, isPhone,
@@ -15554,12 +15556,24 @@ async function loadField(){
   }catch(e){ FIELD.failed=true; console.error('[MP-Ops] the Field look did not load, showing the earlier pages:', e); }
   FIELD.loading=false; render();
 }
+/* What every other login's pages (field-pages.js + one file per programme) are handed. Same rule as above: those files draw,
+   this file counts. Values that are reassigned here (dataMode, ROWS …) go over as getters. */
+function fieldLive(id,q){
+  const base={ active:fieldOn, render, state, fmt, realTel, navHref, isPhone, wpDate, track, trackView, gateExpired, gateLock, histSync, _ovDepth, FOOTNOTE, curProject, GATE, STATE_NAMES,
+    titleCase, gateAllows, gateAllowsState, gateCanSwitchStates, install:()=>pwaBannerHTML(isPhone(),true), pages:F=>import(`./${FIELD_MOD[id]}.js${q}`).then(m=>m.pages(F)),
+    get dataMode(){ return dataMode; }, get lastUpdated(){ return lastUpdated; } };
+  const more={
+    wheat:()=>({ WRET, WM, wIsYday, wDayWord, wDayHead, wtDays, wtAc, wTeamTree, wTeamFigs, wTeamBrk, wTeamSorts, wStageWord, wSwal, WTEAM_TGT, wterrAgg, wchoroData, wcCount, WM_TEST,
+      wmShowOpts, wmShowKey, wmShown, wmTone, wmGeo, WRET_NO_TERR, wLoadTxt, aliasTerr }),
+  }[id];
+  return Object.defineProperties(base, Object.getOwnPropertyDescriptors(more?more():{}));
+}
 function fieldRender(){
   const want=fieldWanted(), root=document.documentElement;
   const tc=document.querySelector('meta[name="theme-color"]'), col=want?'#0D3B2B':'#FFFFFF'; if(tc && tc.content!==col) tc.content=col;
   if(!want){ delete root.dataset.look; return false; }
   root.dataset.proj=curProject().id; root.dataset.look='field';
-  if(FIELD.ui){ wDaySync(); FIELD.ui.draw(app); }
+  if(FIELD.ui){ if(isWheat()) wDaySync(); FIELD.ui.draw(app); }
   else{
     if(!FIELD.loading) loadField();
     app.innerHTML='<div role="status" style="height:100%;display:grid;place-items:center;background:#E8EEEA;color:#10231B;font:600 15px system-ui,sans-serif">Opening the dashboard…</div>';
