@@ -15543,7 +15543,7 @@ function motionAfterRender(wasLoading){
    the admin has opened the console online. On localhost only, ?look=classic shows the old pages, to compare a figure. */
 const FIELD_V = 3, FIELD = { ui:null, loading:false, failed:false };
 const FIELD_OFF = (H=>(H==='localhost'||H==='127.0.0.1') && new URLSearchParams(location.search).get('look')==='classic')(location.hostname);
-const FIELD_MOD = { wheat:'field-teams', kharif:'field-kharif' };   // one page file per programme
+const FIELD_MOD = { wheat:'field-teams', kharif:'field-kharif', fleet:'field-imap' };   // one page file per programme
 const fieldWanted = () => !!GATE.cur && !!FIELD_MOD[curProject().id] && !FIELD_OFF && !FIELD.failed;
 const fieldOn = () => !!FIELD.ui && fieldWanted();
 async function loadField(){
@@ -15586,8 +15586,10 @@ function fieldLive(id,q){
       insMonthSrc, insMonthPaste, insTxRange, insProdTrend, INS_STATES, INS_SEGS, INS_TERR_MIN, INS_MON_FULL, insJunkTerr, insMach, wkpDated, wkpShiftNote, wkpSourceNote, wkpRangeLabel, monSourceNote, monSettled,
       monRefused, monResolve, SNAKE_LEN, snakeOffToDate, snakeDateToOff, apmSplit, apmSeriesFor, APM, PROD, TX, WKP, MON, MPP, OPLB, productAgg, mppAgg, oplbA, oplbCiBoard, scLangs, SC_M, gateDefaultState,
       loadSnake, loadApm, loadProduct, loadTx, loadWkp, loadMon, loadMPProduct, loadOplb,
+      IM, imAgg, imGeo, imStName, imCost, loadIm,
       coordLook:(st,n)=>{ const C=(GEO_CACHE[st]||{}).COORDS||{}, k=String(n||'').trim().toLowerCase(); return C[n] || C[Object.keys(C).find(x=>x.toLowerCase()===k)]; },   // a territory's point, in any casing
       get ROWS(){ return ROWS; }, get ALL_ROWS(){ return ALL_ROWS; }, get WX(){ return WX; } }),
+    fleet:()=>({ IM, imAgg, imGeo, imStName, imCost, loadIm }),
   }[id];
   return Object.defineProperties(base, Object.getOwnPropertyDescriptors(more?more():{}));
 }

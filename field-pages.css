@@ -65,3 +65,10 @@
 #app .x .lvs{display:inline-flex;align-items:center;gap:7px}
 @media (max-width:1400px){#app .x.dsk .tt td:first-child b{white-space:normal}}
 #app .x .prb{width:100%;background:none;text-align:left;min-height:44px;cursor:pointer;color:inherit;font:inherit}#app .x .prb:hover,#app .x .prb.on{background:#f1f5f2}#app .x .prb.blk{display:block}#app .x .prb em{display:block}
+
+#app .x .sg-r,#app .x .sg-t,#app .x .sg-a,#app .x .sg-b{font-size:12.5px}
+/* India machine map: the card of the pin that was picked */
+#app .x .imc{display:grid;gap:10px;background:#fff;border-radius:16px;padding:14px 16px}
+#app .x.dsk .imc{position:absolute;left:14px;top:14px;width:330px;max-height:calc(100% - 28px);box-shadow:0 10px 30px rgba(16,35,27,.22);z-index:3}
+#app .x.mob .imc{background:var(--bg,#e8eeea);margin-top:12px}
+#app .x .iml{overflow:auto;max-height:380px}
