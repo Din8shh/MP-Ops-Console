@@ -17,6 +17,7 @@ HTML/CSS/JS + inline-SVG maps. Same deploy shape as `din8shh.github.io/MP-map-vi
   Built by `tools/india-full-build.py` from the same udit-001 source as `states/india/` (which holds only the seven programme states).
 - `wheat-field.js` + `wheat-field.css` — the **Wheat admin's pages in the Field look** (see **Wheat admin, the Field look**), loaded
   by `index.html` for that login only.
+- `field-*.js` + `field-pages.css` — the **Field look for every other login** (see that section).
 - `bayer/index.html` — the **Bayer partner page**: self-contained, reads Bayer's own workbook (see **Partner pages**).
 - `manifest.webmanifest`, `sw.js`, `icons/` — the PWA (see **PWA** below). `icons/icon.svg` is the source; the PNGs
   were rasterised from it with macOS `qlmanage -t` + `sips` (no ImageMagick here).
@@ -1506,7 +1507,7 @@ are unreachable and can be deleted).
 ## Wheat admin, the Field look (approved by Dinesh 2026-12-25)
 The Wheat ADMIN login (4040) wears its own design: dark green top bar with tabs (Daily · Where to focus · How to improve ·
 Performance · Season), orange lead card, Onest. The 13 pages keep every metric, filter, column, sort and CSV; two pages are new.
-**Every other login (Wheat teams, state, sales, Kharif, IoT, Bayer, 0808) is untouched and must stay so.**
+The other logins took the same look on 2027-01-01, through other files: see **The Field look, every other login**.
 - **`wheat-field.js` only DRAWS.** `index.html` keeps the state, loaders, aggregates (`wterrAgg`, `wplanAgg`, `w250Agg` …), CSVs and Back
   handling, and hands them over in `loadField()` → `createField({…})`. A new figure goes into the aggregate in `index.html`, so the
   team pages and the CSV agree; a helper the module needs must be added to BOTH the `createField({…})` list and the module's destructuring.
@@ -1533,6 +1534,28 @@ Performance · Season), orange lead card, Onest. The 13 pages keep every metric,
 - "No ping" is shown as a stopped FEED when the newest ping on the sheet is older than two days (`pingDead`): it stopped for every machine on 16 Nov.
 - Checked 2026-12-25 on that morning's sheet: figures against the classic pages under nine filter settings; the other logins' pages compared as
   HTML with `main`, identical.
+
+## The Field look, every other login (approved by Dinesh 2027-01-01)
+Kharif (admin, leadership, state logins), the Wheat teams / state / sales logins, IoT (head, technicians, CIs, AMs), the India
+machine map and Bayer wear the Wheat admin's look. Same pages, figures, filters, sorts, CSVs and actions as before.
+Approved drawings: https://claude.ai/artifact/PEfWAppg2b3fMtXMuZnA8W.
+- **Files.** `field-kit.js` = drawing helpers and the engine (redraw that keeps scroll and keyboard, clicks, map zoom), shared with
+  `wheat-field.js`. `field-pages.js` = the frame (header, tabs, filters, phone bar, sheets, panel). One file per programme, loaded
+  for that programme only (`FIELD_MOD`): `field-teams.js` (Wheat), `field-kharif.js` + `field-kharif-season.js`, `field-iot.js`,
+  `field-imap.js`. CSS = `wheat-field.css` (base) + `field-pages.css`.
+- **No figure is worked out in these files.** They read `index.html`'s functions, handed over by `fieldLive(id)`; a helper a
+  programme file needs must be added to that list. Each file's `pages(F)` returns the contract the frame reads: `head`, `bar`,
+  `groups`, `filters`, `setF`, `clear`, `search`, `csv`, `sort`, `stamp`, `banner`, `ready`, `begin`, `sig`, `pages`, `panel`, `sheets`, `acts`.
+- **Bump `FIELD_V` on any change to these files.** The `?v=1` on the imports INSIDE them (kit, season, imap) needs its own bump when
+  the imported file changes. None is in `sw.js`'s `PRECACHE`.
+- The earlier builders in `index.html` stay: they are the fallback if the files do not load, and `?look=classic` on localhost shows
+  them, which is how a figure is checked before and after a change.
+- `data-fa` is the look's own click, `data-act` is `index.html`'s; an action name must exist in one of them only.
+- Wheat team, state and sales logins and Bayer never read the word "IoT"; SWAL logins see no deployed / in transit / pending and
+  no pin map; the India map never says a position was assigned. All three hold in the new files.
+- The Record-action sheet (`iotActMount`) is drawn by `index.html`, outside `#app`, in this look's colours.
+- Insights, Week and Month: "How two products are moving" printed NaN when the day-level tab had no day in the window; it now
+  says there is no record.
 
 ## IoT device monitoring (project `iot`, added 2026-10-15)
 A third PIN-picked project, for the IoT team rather than a programme: three state technicians and the IoT head they
@@ -1867,6 +1890,11 @@ Bayer's. It is `noindex`, registers no service worker, and the console never lin
   (same origin, same tab) and `location.replace`s to `bayer/`, which accepts it only if `h` equals its own hash and is
   under 30 minutes old. So a partner PIN never sets `GATE.cur`, never boots the console, and admin (0088) does not see
   the partner page in its rail — "Bayer PIN only", by request.
+- **Field look since 2027-01-01.** `bayer/look.js` + `bayer/look.css` are this page's OWN copy of the look (the page still loads nothing
+  from the console), **generated by `python3 tools/bayer-look.py` from `field-kit.js`, `field-pages.js`, `wheat-field.css` and
+  `field-pages.css`, comments stripped**. Never edit them by hand; rerun the tool after changing any of the four and bump the two
+  `?v=` in `bayer/index.html`. That file holds the PIN, the sheet reader, the figures and `pages(F)`. Pages are titled
+  Territories and CCM and FO. The notes below on its earlier v2 look (rail, tiles, tokens) are history; the data rules stand.
 - **Rebuilt 2026-11-05 as the UPL / SWAL team view, in its look (Dinesh).** The Deployment and Field officers tabs (and the
   Spraying tab that led them for a few hours) are GONE, and so is the old Bayer workbook they read (`13SpCKS…`, "Machine
   details" + "FO Mapping final"); nothing on the page reads it now. It is the console's Wheat v2 look written into this

@@ -4523,7 +4523,13 @@ function chartFilename(kind){
 // isn't on screen (no data).
 function buildChartExportSVG(kind){
   const svgId = kind==='trend'?'trendSvg' : kind==='apmper'?'apmperSvg' : kind==='apmmcn'?'apmmcnSvg' : 'snakeSvg';
-  const svg=document.getElementById(svgId); if(!svg||!svg.viewBox||!svg.viewBox.baseVal) return null;
+  let svg=document.getElementById(svgId);
+  if(!svg){   // the Field look draws its own charts, so the picture is drawn here from the same builders
+    const c=state.snState||'ALL', a=state.snFrom, b=state.snTo, box=document.createElement('div');
+    box.innerHTML=(kind==='trend'?buildTrendSVG(c,[10,15,30].includes(state.snTrendWin)?state.snTrendWin:30,false):svgId==='snakeSvg'?buildSnakeSVG(c,a,b,false):buildApmSVG(c,a,b,false,kind==='apmmcn'?'mcn':'per')).svg||'';
+    svg=box.querySelector('svg');
+  }
+  if(!svg||!svg.viewBox||!svg.viewBox.baseVal) return null;
   const W=svg.viewBox.baseVal.width, H=svg.viewBox.baseVal.height, headerH=64, pad=18;
   const code=state.snState||'ALL', regionName = code==='ALL' ? 'All India' : (STATE_NAMES[code]||code);
   let title, items;
@@ -4964,7 +4970,7 @@ function buildMonthExport(id){
   }
   return null;
 }
-function downloadCard(id){
+function downloadCard(id, file){
   const host=document.getElementById(id);
   const xml=id.indexOf('mo-')===0 ? buildMonthExport(id) : buildWeekExport(id);
   if(!xml){ console.warn('card export: nothing to render for', id); return; }
@@ -4976,7 +4982,7 @@ function downloadCard(id){
     ctx.drawImage(img,0,0,cv.width,cv.height);
     cv.toBlob(blob=>{ if(!blob){ console.error('card export: toBlob failed'); return; }
       const a2=document.createElement('a'); a2.href=URL.createObjectURL(blob);
-      a2.download=`MP-Ops_${((host&&host.dataset.file)||id).replace(/[^A-Za-z0-9._-]+/g,'-')}.png`;
+      a2.download=`MP-Ops_${(file||(host&&host.dataset.file)||id).replace(/[^A-Za-z0-9._-]+/g,'-')}.png`;
       document.body.appendChild(a2); a2.click(); setTimeout(()=>{ URL.revokeObjectURL(a2.href); a2.remove(); },1500);
     },'image/png');
   };
@@ -7106,7 +7112,10 @@ function insProdTrend(A,win){
         out.priorShort=`the feed starts ${insWeekLabel(new Date(from+'T00:00:00'))}`;
       }
     }
-  } else {
+  }
+  // No period asked for, or one the feed does not reach at all: the last seven days on the feed stand in. Without this
+  // a week or month past the feed's end had no period total and no last-seven total either, and the card read "NaN".
+  if(!out.win){
     out.last7=series.slice(-7).reduce((s,p)=>s+p.v,0);
     out.prior7=series.slice(-14,-7).reduce((s,p)=>s+p.v,0);
     out.trend = out.prior7 ? out.last7/out.prior7*100-100 : null;
@@ -13275,45 +13284,45 @@ let _iotTarget=null;
 function iotActMount(){
   if(document.getElementById('iotActOv')) return;
   const st=document.createElement('style');
-  st.textContent=`#iotActOv textarea:focus{border-color:#15181C;outline:none}#iotActOv button[disabled]{opacity:.4;cursor:not-allowed}
-    #iotActOv .iotOpt{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 14px;border:1.5px solid #E4E7EA;border-radius:12px;background:#fff;font-family:inherit;font-size:14.5px;font-weight:600;color:#15181C;text-align:left;cursor:pointer}
-    #iotActOv .iotOpt[aria-checked="true"]{border-color:#15181C;background:#F3F6FB}
-    #iotActOv .iotRad{width:20px;height:20px;border-radius:50%;border:2px solid #A9B0B8;flex-shrink:0;box-sizing:border-box}
-    #iotActOv .iotOpt[aria-checked="true"] .iotRad{border:6px solid #15181C}
+  st.textContent=`#iotActOv textarea:focus{border-color:#10231B;outline:none}#iotActOv button[disabled]{opacity:.4;cursor:not-allowed}
+    #iotActOv .iotOpt{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 14px;border:1.5px solid #DCE6E0;border-radius:12px;background:#fff;font-family:inherit;font-size:14.5px;font-weight:600;color:#10231B;text-align:left;cursor:pointer}
+    #iotActOv .iotOpt[aria-checked="true"]{border-color:#0D3B2B;background:#E4EFE9}
+    #iotActOv .iotRad{width:20px;height:20px;border-radius:50%;border:2px solid #A9B7AF;flex-shrink:0;box-sizing:border-box}
+    #iotActOv .iotOpt[aria-checked="true"] .iotRad{border:6px solid #0D3B2B}
     @keyframes iotIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
     @media (prefers-reduced-motion:no-preference){#iotActCard{animation:iotIn .2s cubic-bezier(.2,.7,.3,1)}}`;
   document.head.appendChild(st);
   const ov=document.createElement('div'); ov.id='iotActOv';
-  ov.style.cssText="position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;background:rgba(15,22,30,.45);font-family:'IBM Plex Sans',system-ui,sans-serif";
+  ov.style.cssText="position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;background:rgba(16,35,27,.5);font-family:Onest,'Noto Sans',system-ui,sans-serif";
   ov.innerHTML=`<div id="iotActCard" role="dialog" aria-modal="true" aria-labelledby="iotActTitle" style="width:460px;max-width:100%;max-height:94vh;display:flex;flex-direction:column;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.2)">
-    <div style="padding:12px 18px 12px;border-bottom:1px solid #EEF0F2;flex-shrink:0">
-      <div style="width:38px;height:4px;border-radius:3px;background:#C9CED4;margin:0 auto 12px"></div>
+    <div style="padding:12px 18px 12px;border-bottom:1px solid #E3EBE6;flex-shrink:0">
+      <div style="width:38px;height:4px;border-radius:3px;background:#C4D1CA;margin:0 auto 12px"></div>
       <div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0">
-        <div id="iotActTitle" style="font-family:'IBM Plex Mono';font-size:17px;font-weight:700;color:#15181C"></div>
-        <div id="iotActSub" style="font-size:12.5px;color:#5B636D;margin-top:3px;line-height:1.4"></div></div>
-        <button id="iotActX" type="button" aria-label="Close" style="flex-shrink:0;width:44px;height:44px;margin:-6px -8px 0 0;border:1px solid #E4E7EA;border-radius:11px;background:#fff;color:#5B636D;font-size:20px;line-height:1;cursor:pointer">×</button></div>
+        <div id="iotActTitle" style="font-size:17px;font-weight:700;color:#10231B"></div>
+        <div id="iotActSub" style="font-size:12.5px;color:#52665C;margin-top:3px;line-height:1.4"></div></div>
+        <button id="iotActX" type="button" aria-label="Close" style="flex-shrink:0;width:44px;height:44px;margin:-6px -8px 0 0;border:1px solid #DCE6E0;border-radius:22px;background:#F1F5F2;color:#52665C;font-size:20px;line-height:1;cursor:pointer">×</button></div>
     </div>
     <div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 18px 6px">
       <div id="iotActHist"></div>
-      <div style="font-size:12px;font-weight:700;letter-spacing:.05em;color:#5B636D;text-transform:uppercase;margin:4px 0 8px" data-l="what">What did you do?</div>
+      <div style="font-size:14.5px;font-weight:700;color:#10231B;margin:4px 0 8px" data-l="what">What did you do?</div>
       <div id="iotActOpts" role="radiogroup" aria-label="What did you do?" style="display:flex;flex-direction:column;gap:8px"></div>
-      <div style="font-size:12px;font-weight:700;letter-spacing:.05em;color:#5B636D;text-transform:uppercase;margin:18px 0 8px"><label for="iotActDate" data-l="when">When did you do it?</label></div>
+      <div style="font-size:14.5px;font-weight:700;color:#10231B;margin:18px 0 8px"><label for="iotActDate" data-l="when">When did you do it?</label></div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px">
         <button type="button" class="iotOpt iotDay" data-day="0" role="radio" style="justify-content:center;font-size:13.5px" data-l="today">Today</button>
         <button type="button" class="iotOpt iotDay" data-day="1" role="radio" style="justify-content:center;font-size:13.5px" data-l="yest">Yesterday</button>
-        <input id="iotActDate" type="date" style="min-height:50px;width:100%;box-sizing:border-box;padding:0 8px;border:1.5px solid #E4E7EA;border-radius:12px;font-family:inherit;font-size:16px;color:#15181C;background:#fff">
+        <input id="iotActDate" type="date" style="min-height:50px;width:100%;box-sizing:border-box;padding:0 8px;border:1.5px solid #DCE6E0;border-radius:14px;font-family:inherit;font-size:16px;color:#10231B;background:#fff">
       </div>
       <div id="iotActDateNote" style="display:none;font-size:12px;color:#B42318;margin-top:6px"></div>
-      <div style="font-size:12px;font-weight:700;letter-spacing:.05em;color:#5B636D;text-transform:uppercase;margin:18px 0 8px" data-l="sorted">Is it sorted?</div>
+      <div style="font-size:14.5px;font-weight:700;color:#10231B;margin:18px 0 8px" data-l="sorted">Is it sorted?</div>
       <div role="radiogroup" aria-label="Case status" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <button type="button" class="iotOpt iotSt" data-st="Open" role="radio" style="justify-content:center;font-size:13.5px" data-l="open">Still open</button>
         <button type="button" class="iotOpt iotSt" data-st="Closed" role="radio" style="justify-content:center;font-size:13.5px" data-l="closed">Sorted · close it</button></div>
-      <div style="display:flex;align-items:baseline;justify-content:space-between;margin:18px 0 8px"><label for="iotActText" style="font-size:12px;font-weight:700;letter-spacing:.05em;color:#5B636D;text-transform:uppercase"><span data-l="rem">Remark</span> <span id="iotActReq" style="text-transform:none;letter-spacing:0;font-weight:600;color:#5B636D">· optional</span></label><span id="iotActCount" style="font-family:'IBM Plex Mono';font-size:11px;color:#5B636D"></span></div>
-      <textarea id="iotActText" rows="3" maxlength="${IOT_W.MAX}" placeholder="What did you find?" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #E4E7EA;border-radius:12px;font-family:inherit;font-size:16px;line-height:1.45;color:#15181C;resize:vertical"></textarea>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin:18px 0 8px"><label for="iotActText" style="font-size:14.5px;font-weight:700;color:#10231B"><span data-l="rem">Remark</span> <span id="iotActReq" style="text-transform:none;letter-spacing:0;font-weight:600;color:#52665C">· optional</span></label><span id="iotActCount" style="font-size:12.5px;color:#52665C"></span></div>
+      <textarea id="iotActText" rows="3" maxlength="${IOT_W.MAX}" placeholder="What did you find?" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #DCE6E0;border-radius:14px;font-family:inherit;font-size:16px;line-height:1.45;color:#10231B;resize:vertical"></textarea>
       <div id="iotActMsg" role="status" style="display:none;margin-top:10px;font-size:13px;font-weight:600;padding:10px 12px;border-radius:10px"></div>
     </div>
-    <div style="flex-shrink:0;border-top:1px solid #EEF0F2;padding:12px 18px calc(env(safe-area-inset-bottom) + 12px)">
-      <button id="iotActSend" type="button" style="width:100%;min-height:50px;border:none;border-radius:12px;background:linear-gradient(135deg,#243447,#16352D);color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer">Save</button></div>
+    <div style="flex-shrink:0;border-top:1px solid #E3EBE6;padding:12px 18px calc(env(safe-area-inset-bottom) + 12px)">
+      <button id="iotActSend" type="button" style="width:100%;min-height:50px;border:none;border-radius:25px;background:#F5821F;color:#1C0F00;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer">Save</button></div>
   </div>`;
   document.body.appendChild(ov);
   ov.addEventListener('click', e=>{ if(e.target===ov) iotActClose(); });
@@ -13347,9 +13356,9 @@ function iotActOpen(key){
                  : `${cover.length===1?'1 outage':cover.length+' outages'} · ${iotKm(cover.reduce((a,c)=>a+(c.km||0),0))} km on zero voltage`;
   q('#iotActSub').textContent=`${IOT_KIND[kind]} · ${targets.length?'covers '+what:'updates the latest — '+what} · ${iotStName(m.st)}`;
   const seen=new Set(), hist=m.cases.flatMap(c=>IOT.actions[c.id]||[]).filter(a=>{ const k=a.ts+'|'+a.action+'|'+a.remark; if(seen.has(k)) return false; seen.add(k); return true; }).sort((a,b)=>(iotActOn(b)+b.ts).localeCompare(iotActOn(a)+a.ts));
-  q('#iotActHist').innerHTML = hist.length ? `<details style="margin-bottom:14px;border:1px solid #EFEDE7;border-radius:12px;background:#FBFAF8"><summary style="min-height:44px;display:flex;align-items:center;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer">Earlier actions · ${hist.length}</summary>${hist.map(a=>`<div style="padding:9px 12px;border-top:1px solid #EFEDE7;font-size:12.5px"><b>${E(a.action)}</b> · ${E(a.status)}${a.remark?`<div style="color:#46433d;margin-top:2px">${E(a.remark)}</div>`:''}<div style="color:#6E6A62;font-size:11.5px;margin-top:2px">Done ${iotShortDay(iotActOn(a))} · ${E(String(a.by||'').replace(/^IoT · /,''))} · saved ${E(a.ts)}</div></div>`).join('')}</details>` : '';
+  q('#iotActHist').innerHTML = hist.length ? `<details style="margin-bottom:14px;border:1px solid #E3EBE6;border-radius:12px;background:#F1F5F2"><summary style="min-height:44px;display:flex;align-items:center;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer">Earlier actions · ${hist.length}</summary>${hist.map(a=>`<div style="padding:9px 12px;border-top:1px solid #E3EBE6;font-size:12.5px"><b>${E(a.action)}</b> · ${E(a.status)}${a.remark?`<div style="color:#3C4F46;margin-top:2px">${E(a.remark)}</div>`:''}<div style="color:#52665C;font-size:12.5px;margin-top:2px">Done ${iotShortDay(iotActOn(a))} · ${E(String(a.by||'').replace(/^IoT · /,''))} · saved ${E(a.ts)}</div></div>`).join('')}</details>` : '';
   if(fresh){
-    q('#iotActOpts').innerHTML=IOT_ACTIONS[kind].map(a=>`<button type="button" class="iotOpt" role="radio" data-a="${E(a)}"><span class="iotRad"></span>${E(a)}</button>`).join('');
+    q('#iotActOpts').innerHTML=IOT_ACTIONS[kind].map(a=>`<button type="button" class="iotOpt" role="radio" data-a="${E(a)}"><span class="iotRad"></span>${E(a.replace(" — ",": "))}</button>`).join('');
     q('#iotActText').value=''; ov.dataset.a=''; ov.dataset.st=m.last?m.last.status:'Open'; q('#iotActMsg').style.display='none';
     q('#iotActDate').value=iotToday();
   }
@@ -13372,9 +13381,9 @@ function ciActOpen(ov, key){
   q('#iotActTitle').textContent=mc;
   q('#iotActSub').textContent=`${ciDayTxt(cover[0].day)} · ${ciT('op')}: ${x.op||ciT('noOp')}`;
   const seen=new Set(), hist=x.cases.flatMap(c=>IOT.actions['CI|'+c.id]||[]).filter(a=>{ const k=a.ts+'|'+a.action+'|'+a.remark; if(seen.has(k)) return false; seen.add(k); return true; }).sort((a,b)=>(iotActOn(b)+b.ts).localeCompare(iotActOn(a)+a.ts));
-  q('#iotActHist').innerHTML = hist.length ? `<details style="margin-bottom:14px;border:1px solid #EEF0F2;border-radius:12px;background:#F8F9FA"><summary style="min-height:44px;display:flex;align-items:center;padding:0 12px;font-size:13.5px;font-weight:600;cursor:pointer">${E(ciT('earlier'))} · ${hist.length}</summary>${hist.map(a=>`<div style="padding:9px 12px;border-top:1px solid #EEF0F2;font-size:13px"><b>${E(ciActLbl(a.action))}</b>${a.remark?`<div style="color:#5B636D;margin-top:2px">${E(a.remark)}</div>`:''}<div style="color:#5B636D;font-size:12px;margin-top:2px">${E(ciDayTxt(iotActOn(a)))} · ${E(String(a.by||'').replace(/^CI · /,''))}</div></div>`).join('')}</details>` : '';
+  q('#iotActHist').innerHTML = hist.length ? `<details style="margin-bottom:14px;border:1px solid #E3EBE6;border-radius:12px;background:#F1F5F2"><summary style="min-height:44px;display:flex;align-items:center;padding:0 12px;font-size:13.5px;font-weight:600;cursor:pointer">${E(ciT('earlier'))} · ${hist.length}</summary>${hist.map(a=>`<div style="padding:9px 12px;border-top:1px solid #E3EBE6;font-size:13px"><b>${E(ciActLbl(a.action))}</b>${a.remark?`<div style="color:#52665C;margin-top:2px">${E(a.remark)}</div>`:''}<div style="color:#52665C;font-size:12px;margin-top:2px">${E(ciDayTxt(iotActOn(a)))} · ${E(String(a.by||'').replace(/^CI · /,''))}</div></div>`).join('')}</details>` : '';
   if(fresh){
-    q('#iotActOpts').innerHTML=ciActList([...new Set(cover.map(c=>c.kind))]).map(r=>`<button type="button" class="iotOpt" role="radio" data-a="${E(r[0])}"><span class="iotRad"></span>${E(ciActLbl(r[0]))}</button>`).join('');
+    q('#iotActOpts').innerHTML=ciActList([...new Set(cover.map(c=>c.kind))]).map(r=>`<button type="button" class="iotOpt" role="radio" data-a="${E(r[0])}"><span class="iotRad"></span>${E(ciActLbl(r[0]).replace(" — ",": "))}</button>`).join('');
     q('#iotActText').value=''; ov.dataset.a=''; ov.dataset.st=x.lastAct?x.lastAct.status:'Closed'; q('#iotActMsg').style.display='none';
     q('#iotActDate').value=iotToday();
   }
@@ -13392,13 +13401,13 @@ function iotActRefine(){
   ov.querySelectorAll('.iotSt').forEach(b=>b.setAttribute('aria-checked', String(b.dataset.st===ov.dataset.st)));
   const dIn=q('#iotActDate'), day=dIn.value, today=iotToday(), yest=(d=>{ d.setUTCDate(d.getUTCDate()-1); return d.toISOString().slice(0,10); })(new Date(today+'T00:00:00Z'));
   ov.querySelectorAll('.iotDay').forEach(b=>b.setAttribute('aria-checked', String(day===(b.dataset.day==='0'?today:yest))));
-  dIn.style.borderColor = day && day!==today && day!==yest ? '#1B1A17' : '#E9E6DF';
+  dIn.style.borderColor = day && day!==today && day!==yest ? '#0D3B2B' : '#DCE6E0';
   const ci=!!(_iotTarget&&_iotTarget.ci);
   const dateErr = !day ? (ci?ciT('checkDate'):'Pick the date you did it.') : day>dIn.max ? (ci?ciT('checkDate'):'That date is in the future.') : (dIn.min && day<dIn.min) ? (ci?ciT('checkDate'):`This case began on ${iotShortDay(dIn.min)} — pick that day or later.`) : '';
   const dn=q('#iotActDateNote'); dn.style.display=dateErr?'block':'none'; dn.textContent=dateErr;
   const need=iotNeedRem(act), remarkOk=iotRemOk(act,txt);
   q('#iotActReq').textContent = !act ? '' : need ? iotFT('req') : iotFT('opt');
-  q('#iotActReq').style.color = need && !remarkOk ? '#B42318' : '#6E6A62';
+  q('#iotActReq').style.color = need && !remarkOk ? '#B42318' : '#52665C';
   q('#iotActText').placeholder = ci ? ciT('ph') : !act || need ? 'What did you find, and what was done?' : 'Anything to add? (optional)';
   q('#iotActCount').textContent=`${txt.length}/${IOT_W.MAX}`;
   const btn=q('#iotActSend');
@@ -14033,7 +14042,8 @@ function recapViewHTML(v){ return `<section style="padding:18px 22px">${recapBod
 // Yesterday recap — a read-only daily briefing that FUSES both datasets: machine rows (Sheet1 → ROWS) for who
 // ran / where / how much, and the Product data tab (PROD) for the top product + crop. All-India, independent of
 // the machine filter bar AND the global Yesterday/Today toggle — it is pinned to yesterday (m.acresY / PROD.yday).
-function recapBodyHTML(mob){
+/* What ran yesterday and what was sprayed: one set of figures for the recap page in both looks. */
+function recapAgg(){
   const M=ROWS;
   // ---- machine side (pinned to acresY = yesterday) ----
   const ran=M.filter(m=>m.acresY>0), ranY=ran.length, deployed=M.length;
@@ -14047,7 +14057,6 @@ function recapBodyHTML(mob){
   const activeStates=states.filter(s=>s.ran>0).length, topState=states[0];
   const sMax=states.reduce((m,s)=>Math.max(m,s.acres),1);
   // ---- product side (all-India, PROD.yday) — lazy-load if this is the first view that needs it ----
-  if(!PROD.loaded && !PROD.loading && !PROD.error) setTimeout(loadProduct,0);
   const pReady=PROD.loaded; let topProduct=null, topCrop=null, prodTotY=0, upY=0, swY=0, prodList=[], cropList=[];
   if(pReady){
     const B={}, Cr={};
@@ -14060,6 +14069,11 @@ function recapBodyHTML(mob){
     cropList=Object.values(Cr).map(c=>({...c,total:c.UPL+c.SWAL})).sort((a,b)=>b.total-a.total);
     topProduct=prodList[0]; topCrop=cropList[0];
   }
+  return { ranY, deployed, acresY, bdY, ranUpl, ranSwal, ranOpen, states, activeStates, topState, sMax, pReady, topProduct, topCrop, prodTotY, upY, swY, prodList, cropList };
+}
+function recapBodyHTML(mob){
+  if(!PROD.loaded && !PROD.loading && !PROD.error) setTimeout(loadProduct,0);
+  const { ranY, deployed, acresY, bdY, ranUpl, ranSwal, ranOpen, states, activeStates, topState, sMax, pReady, topProduct, topCrop, prodTotY, upY, swY, prodList, cropList }=recapAgg();
   // ---- shared bits ----
   const cc=c=>c==='UPL'?C.orange:C.green, cInk=c=>c==='UPL'?C.orangeD:C.greenD;
   const chip=c=>`<span style="display:inline-block;padding:1px 7px;border-radius:5px;font-size:9.5px;font-weight:700;letter-spacing:.03em;background:${c==='UPL'?C.softO:C.softG};color:${cInk(c)}">${c}</span>`;
@@ -15527,18 +15541,20 @@ function motionAfterRender(wasLoading){
    logins use the same builders, and the admin falls back to them if the two files cannot load. Bump FIELD_V whenever either
    file changes. They are left out of sw.js's PRECACHE on purpose (every login installs that list): the worker keeps them once
    the admin has opened the console online. On localhost only, ?look=classic shows the old pages, to compare a figure. */
-const FIELD_V = 2, FIELD = { ui:null, loading:false, failed:false };
+const FIELD_V = 4, FIELD = { ui:null, loading:false, failed:false };
 const FIELD_OFF = (H=>(H==='localhost'||H==='127.0.0.1') && new URLSearchParams(location.search).get('look')==='classic')(location.hostname);
-const fieldWanted = () => isWheat() && isAdmin() && !FIELD_OFF && !FIELD.failed;
+const FIELD_MOD = { wheat:'field-teams', kharif:'field-kharif', fleet:'field-imap', iot:'field-iot' };   // one page file per programme
+const fieldWanted = () => !!GATE.cur && !!FIELD_MOD[curProject().id] && !FIELD_OFF && !FIELD.failed;
 const fieldOn = () => !!FIELD.ui && fieldWanted();
 async function loadField(){
   if(FIELD.loading) return; FIELD.loading=true;
   const link = (href,must) => new Promise((ok,no)=>{ const l=document.createElement('link'); l.rel='stylesheet'; l.href=href; l.onload=ok; l.onerror=()=>must?no(new Error(href)):ok(); document.head.appendChild(l); });
   link('https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap');   // not waited for: the page reads in the system face until it lands
   try{
-    const late = new Promise((_,no)=>setTimeout(()=>no(new Error('no answer in 20 s')),20000));
-    const [m] = await Promise.race([Promise.all([import(`./wheat-field.js?v=${FIELD_V}`), link(`./wheat-field.css?v=${FIELD_V}`,true)]), late]);
-    FIELD.ui = m.createField({
+    const late = new Promise((_,no)=>setTimeout(()=>no(new Error('no answer in 20 s')),20000)), q=`?v=${FIELD_V}`, wa=isWheat()&&isAdmin();
+    const [m] = await Promise.race([Promise.all([import(wa?`./wheat-field.js${q}`:`./field-pages.js${q}`), link(`./wheat-field.css${q}`,true).then(()=>wa||link(`./field-pages.css${q}`,true))]), late]);
+    if(!wa) FIELD.ui = await Promise.race([m.createPages(fieldLive(curProject().id,q)), late]);
+    else FIELD.ui = m.createField({
       // live values, and the parts of this file the pages call back into
       active:fieldOn, render, dataMode:()=>dataMode, lastUpdated:()=>lastUpdated, wLoadTxt, install:()=>pwaBannerHTML(isPhone(),true), loadWsn, loadWly, loadWdr, FOOTNOTE, WFO_APP,
       state, fmt, realTel, navHref, track, trackView, gateExpired, gateLock, w250Save, w250T, wmcExact, csvCell, histSync, _ovDepth, wmGeo, isPhone,
@@ -15554,12 +15570,37 @@ async function loadField(){
   }catch(e){ FIELD.failed=true; console.error('[MP-Ops] the Field look did not load, showing the earlier pages:', e); }
   FIELD.loading=false; render();
 }
+/* What every other login's pages (field-pages.js + one file per programme) are handed. Same rule as above: those files draw,
+   this file counts. Values that are reassigned here (dataMode, ROWS …) go over as getters. */
+function fieldLive(id,q){
+  const base={ active:fieldOn, render, state, fmt, realTel, navHref, isPhone, wpDate, track, trackView, gateExpired, gateLock, histSync, _ovDepth, FOOTNOTE, curProject, GATE, STATE_NAMES,
+    titleCase, gateAllows, gateAllowsState, gateCanSwitchStates, install:()=>pwaBannerHTML(isPhone(),true), pages:F=>import(`./${FIELD_MOD[id]}.js${q}`).then(m=>m.pages(F)),
+    get dataMode(){ return dataMode; }, get lastUpdated(){ return lastUpdated; } };
+  const more={
+    wheat:()=>({ WRET, WM, wIsYday, wDayWord, wDayHead, wtDays, wtAc, wTeamTree, wTeamFigs, wTeamBrk, wTeamSorts, wStageWord, wSwal, WTEAM_TGT, wterrAgg, wchoroData, wcCount, WM_TEST,
+      wmShowOpts, wmShowKey, wmShown, wmTone, wmGeo, WRET_NO_TERR, wLoadTxt, aliasTerr }),
+    kharif:()=>({ vals, getF, roll, hstate, acD, isPlaceholder, phName, phLast, planScope, planTotals, opRank, gateDefaultOrg, isAdmin, roleHidesView, ensureGeo, GEO_CACHE, rainOf, wxDayLabel, wxDayDate,
+      weather, dataDayTxt, acresBand, ACRE_GLOSS, SNAKE, SNAKE_FYS, snakeDenseFor, snakeTodayOff, snakeOffLabel, iotMapHref, CONTEST, oplbPretty, helpOpen, helpAllowed,
+      // the season pages: each tab's loader, its figures and its picture exports
+      recapAgg, insAgg, insSignals, INS_SIG, insDaySignals, insDayAgg, INS_DAY, insWeekAgg, insWeekWindow, insMonthAgg, insMonthWindow, insMonthISO, insISO, insWeekProducts, insMonthProducts, insWeekSegments, insMonthSegments,
+      insMonthSrc, insMonthPaste, insTxRange, insProdTrend, INS_STATES, INS_SEGS, INS_TERR_MIN, INS_MON_FULL, insJunkTerr, insMach, wkpDated, wkpShiftNote, wkpSourceNote, wkpRangeLabel, monSourceNote, monSettled,
+      monRefused, monResolve, SNAKE_LEN, snakeOffToDate, snakeDateToOff, apmSplit, apmSeriesFor, APM, PROD, TX, WKP, MON, MPP, OPLB, productAgg, mppAgg, oplbA, oplbCiBoard, scLangs, SC_M, gateDefaultState,
+      loadSnake, loadApm, loadProduct, loadTx, loadWkp, loadMon, loadMPProduct, loadOplb,
+      IM, imAgg, imGeo, imStName, imCost, loadIm,
+      coordLook:(st,n)=>{ const C=(GEO_CACHE[st]||{}).COORDS||{}, k=String(n||'').trim().toLowerCase(); return C[n] || C[Object.keys(C).find(x=>x.toLowerCase()===k)]; },   // a territory's point, in any casing
+      get ROWS(){ return ROWS; }, get ALL_ROWS(){ return ALL_ROWS; }, get WX(){ return WX; } }),
+    fleet:()=>({ IM, imAgg, imGeo, imStName, imCost, loadIm }),
+    iot:()=>({ IOT, IOTW, IOT_W, IOT_Q, IOT_DRY_SUB, DRY_MIN_KM, DRY_LOW_KM, DRY_KM_PER_AC, DRY_LONG_KM, CI_LANGS, acF, istDay, isAdmin, roleHidesView, loadIoT, loadIotWheat, iotPageAgg, iotTeamAgg, iotStName, iotShortDay, iotKm, iotMins,
+      iotTsTxt, iotActOn, iotState, iotAddDays, iotMapHref, ciT, ciDayTxt, ciWeekday, ciClock, ciDur, ciFirstCase, ciActLbl, ciLang, ciRoster, ciMe, ciAgg, ciAcAgg, amRoster, amMe, amAgg }),
+  }[id];
+  return Object.defineProperties(base, Object.getOwnPropertyDescriptors(more?more():{}));
+}
 function fieldRender(){
   const want=fieldWanted(), root=document.documentElement;
   const tc=document.querySelector('meta[name="theme-color"]'), col=want?'#0D3B2B':'#FFFFFF'; if(tc && tc.content!==col) tc.content=col;
   if(!want){ delete root.dataset.look; return false; }
   root.dataset.proj=curProject().id; root.dataset.look='field';
-  if(FIELD.ui){ wDaySync(); FIELD.ui.draw(app); }
+  if(FIELD.ui){ if(isWheat()) wDaySync(); FIELD.ui.draw(app); }
   else{
     if(!FIELD.loading) loadField();
     app.innerHTML='<div role="status" style="height:100%;display:grid;place-items:center;background:#E8EEEA;color:#10231B;font:600 15px system-ui,sans-serif">Opening the dashboard…</div>';
@@ -15829,7 +15870,7 @@ app.addEventListener('click', e=>{
     case 'apmretry':   APM.loaded=false;   APM.error=false;   loadApm();   break;
     case 'snTrendWin': setState({snTrendWin:+el.dataset.win||30}); break;
     case 'dlChart': downloadChart(el.dataset.kind); break;
-    case 'dlcard': downloadCard(el.dataset.id); track('week_card_export',{card:el.dataset.id}); break;
+    case 'dlcard': downloadCard(el.dataset.id, el.dataset.file); track('week_card_export',{card:el.dataset.id}); break;
     case 'lbcard': downloadShareCard(el.dataset.st||'', el.dataset.lang||'en'); break;
     case 'lbposter': downloadPoster(el.dataset.st||'', el.dataset.lang||'en'); break;
     case 'pmco': setState({pmCo:el.dataset.co}); track('product_company',{co:el.dataset.co}); break;
@@ -16349,7 +16390,7 @@ function helpMount(){
 // Show/hide only — called from render(), so it must stay this cheap.
 function helpSync(){
   const fab=document.getElementById('helpFab'); if(!fab) return;
-  const on=helpAllowed();
+  const on=helpAllowed() && !fieldOn();   // the new look has its own button
   fab.style.display = on ? 'flex' : 'none';
   // clear the phone's bottom nav (52px + the home indicator); on desktop just sit off the footnote strip
   fab.style.bottom = isPhone() ? 'calc(env(safe-area-inset-bottom) + 64px)' : '26px';
